@@ -46,15 +46,21 @@ export default function BakedFacilityList({ candidates, group, onGroup, minutes,
   const filtered = entranceOnly ? candidates : candidates.filter(candidate => matchesFacilityFilter(candidate, group));
   const label = GROUPS.find(g => g.id === group)!.name;
   const supermarketCount = group === 'shopping' ? filtered.filter(candidate => matchesFacilityFilter(candidate, 'supermarket')).length : 0;
-  return <section className="mt-6" aria-labelledby="baked-facilities-title">
-    <h4 id="baked-facilities-title" className="text-base font-bold">{entranceOnly ? '確認した入口経路' : `${minutes}分圏の施設候補`}</h4>
-    {!entranceOnly && hasExcludedLocations && <p className="helper-text">{mapLocationExclusionNote}</p>}
-    {!entranceOnly && <label className="mt-3 block text-xs text-stone-600">施設候補の種類
+  return <section className={entranceOnly ? 'mt-6' : 'mt-6 baked-facility-list'} aria-labelledby="baked-facilities-title">
+    <h4 id="baked-facilities-title" className="baked-facility-heading text-base font-bold">{entranceOnly ? '確認した入口経路' : `${minutes}分圏の施設候補`}</h4>
+    {!entranceOnly && hasExcludedLocations && <>
+      <p className="helper-text baked-facility-exclusion-text">{mapLocationExclusionNote}</p>
+      <details className="baked-facility-exclusions">
+        <summary>候補の除外条件</summary>
+        <p className="helper-text">{mapLocationExclusionNote}</p>
+      </details>
+    </>}
+    {!entranceOnly && <label className="baked-facility-filter mt-3 block text-xs text-stone-600">施設候補の種類
       <select aria-label="施設候補の種類" className="mt-1 min-h-11 w-full rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-800" value={group} onChange={e => onGroup(e.target.value as FacilityListFilter)}>
         {GROUPS.map(g => <option key={g.id} value={g.id}>{g.name}（{candidates.filter(candidate => matchesFacilityFilter(candidate, g.id)).length}件）</option>)}
       </select>
     </label>}
-    {!entranceOnly && <p className="mt-3 text-xs text-stone-600" role="status" aria-live="polite">{label} {filtered.length}件 · {filtered.some(candidate => candidate.entranceRoute) ? '入口経路の試算を含む時間順' : '道路までの時間順'}</p>}
+    {!entranceOnly && <p className="baked-facility-sort mt-3 text-xs text-stone-600" role="status" aria-live="polite">{label} {filtered.length}件 · {filtered.some(candidate => candidate.entranceRoute) ? '入口経路の試算を含む時間順' : '道路までの時間順'}</p>}
     {!entranceOnly && (group === 'shopping' || group === 'supermarket') && <button type="button" className="mt-2 min-h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm font-semibold" onClick={() => onGroup(group === 'supermarket' ? 'shopping' : 'supermarket')}>
       {group === 'supermarket' ? 'すべての買い物候補を表示' : `食品スーパーに絞る（${supermarketCount}件）`}
     </button>}
