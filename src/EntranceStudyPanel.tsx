@@ -3,13 +3,20 @@ import type { EntranceOrigin, EntranceStudyMode } from './entranceRouteStudy';
 import type { BakedFacilityCandidate } from './bakedWalking';
 import EntranceRouteNotice from './EntranceRouteNotice';
 
-export default function EntranceStudyPanel({ source, candidates, mode, onMode, minutes, mismatches, comparison = true }: {
+export default function EntranceStudyPanel({ source, candidates, mode, onMode, minutes, mismatches, comparison = true, showFacilityList = false }: {
   source: EntranceOrigin; candidates: BakedFacilityCandidate[]; mode: EntranceStudyMode;
-  onMode: (mode: EntranceStudyMode) => void; minutes: number; mismatches: string[]; comparison?: boolean;
+  onMode: (mode: EntranceStudyMode) => void; minutes: number; mismatches: string[]; comparison?: boolean; showFacilityList?: boolean;
 }) {
   const byId = new Map(candidates.map(candidate => [String(candidate.facility.id), candidate]));
   return <section className="entrance-study-panel rounded-xl border border-blue-200 bg-blue-50 p-3 mt-4" aria-label={comparison ? '入口経路の比較' : '施設までの経路'}>
-    <h4 className="text-sm font-bold">{comparison ? '非公開の入口経路試算' : '施設までの経路'}</h4>
+    <div className="flex items-center justify-between gap-2">
+      <h4 className="text-sm font-bold">{comparison ? '非公開の入口経路試算' : '施設までの経路'}</h4>
+      {showFacilityList && <button type="button" className="min-h-11 shrink-0 rounded-lg border border-blue-200 bg-white px-3 text-xs font-semibold" onClick={() => {
+        const heading = document.getElementById('baked-facilities-title');
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView({ block: 'start' });
+      }}>施設候補へ <span aria-hidden="true">↓</span></button>}
+    </div>
     {comparison && <label className="block mt-2 text-xs">施設経路の比較
       <select className="block w-full min-h-11 border rounded bg-white mt-1 px-2" value={mode} onChange={event => onMode(event.target.value as EntranceStudyMode)}>
         <option value="confirmed">確認経路を使用</option>
