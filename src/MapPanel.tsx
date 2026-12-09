@@ -11,6 +11,8 @@ import { auditLabel } from './facilityAudit';
 import { facilityVisitExclusionLabel, mapLocationLabel } from './facilityMapLocation';
 import { choiceText, stopId } from './stopChoiceModel';
 
+const presentation = import.meta.env.VITE_PRESENTATION_RELEASE === '1';
+
 interface Props {
   stops: BusFeature[];
   facilities: ShoppingFeature[];
@@ -103,9 +105,11 @@ export default function MapPanel({ stops, facilities, categories, onCategories, 
           {shoppingError ? null : shoppingLoading ? <p className="helper-text" role="status">施設を読み込み中…</p> : <button className="list-toggle" aria-expanded={listOpen} onClick={() => setListOpen(p => !p)}>施設一覧 <span>{visible.length}件 <span aria-hidden="true">{listOpen ? '−' : '+'}</span></span></button>}
           {listOpen && <div className="facility-list">{visible.slice(0, listLimit).map(facilityRow)}{visible.length > listLimit && <button className="more-results" onClick={() => { pendingFocus.current = { section: 'facility-list-title', index: listLimit }; setListLimit(n => n + 24); }}>一覧をさらに表示（残り{visible.length - listLimit}件）</button>}{!visible.length && <p className="helper-text">表示する種類を選んでください。</p>}</div>}
         </section>
-        <div className="panel-source">{busy ? <p role="status">バス停を読み込み中…</p> : mode === 'national' ? <p><span className="bus-dot" aria-hidden="true" /> 国の代表点 4,418件<br /><span className="bus-dot municipal-dot" aria-hidden="true" /> {municipalFailed ? '市の登録点は読み込み待ち' : `市の登録点 ${stops.filter(s => s.properties.source_kind === 'municipal').length}件`}</p> : <p>徒歩圏の試作 · OSMの7地点</p>}</div>
-        <button className="panel-about" onClick={() => { setExpanded(false); changeQuery(''); onMode(); }}>{mode === 'national' ? 'おのだ周辺の徒歩圏試作' : '県全体のバス停に戻る'}<MapIcon name="arrow" /></button>
-        <a className="panel-about" href={`${import.meta.env.BASE_URL}route-living.html`}>光市のバスで午前の買い物を試す <span aria-hidden="true">↗</span></a>
+        <div className="panel-source">{busy ? <p role="status">バス停を読み込み中…</p> : presentation || mode === 'national' ? <p><span className="bus-dot" aria-hidden="true" /> 国の代表点 {stops.filter(s => s.properties.source_kind === 'national').length.toLocaleString('ja-JP')}件<br /><span className="bus-dot municipal-dot" aria-hidden="true" /> {municipalFailed ? '市の登録点は読み込み待ち' : `市の登録点 ${stops.filter(s => s.properties.source_kind === 'municipal').length}件`}{stops.some(s => s.properties.source_kind === 'boarding-study') && <><br />個別の乗り場 {stops.filter(s => s.properties.source_kind === 'boarding-study').length}件</>}</p> : <p>徒歩圏の試作 · OSMの7地点</p>}</div>
+        {!presentation && <>
+          <button className="panel-about" onClick={() => { setExpanded(false); changeQuery(''); onMode(); }}>{mode === 'national' ? 'おのだ周辺の徒歩圏試作' : '県全体のバス停に戻る'}<MapIcon name="arrow" /></button>
+          <a className="panel-about" href={`${import.meta.env.BASE_URL}route-living.html`}>光市のバスで午前の買い物を試す <span aria-hidden="true">↗</span></a>
+        </>}
         <a className="panel-about" href={`${import.meta.env.BASE_URL}about.html`}>使い方・データの出典 <span aria-hidden="true">↗</span></a>
       </div>
     </>}

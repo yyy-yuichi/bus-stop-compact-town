@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import { bakedFacilityCandidates, catchmentFile, clipCatchment, distance, interpolate, parseCatchment, prepareFacilities, walkDataBaseUrl, WALKING_METERS_PER_MINUTE } from './bakedWalking';
 import type { Catchment, Coordinate, Segment } from './bakedWalking';
@@ -12,6 +14,7 @@ import { hasMapLocationIssue } from './facilityMapLocation';
 import { applyEntranceStudy, displayStudyMinutes, entranceInputFor, entranceRouteWithin, entranceStudyFor } from './entranceRouteStudy';
 import type { EntranceStudyMode, EntranceRoute } from './entranceRouteStudy';
 import EntranceStudyPanel from './EntranceStudyPanel';
+import FacilityListJump, { FacilityListJumpSlot } from './FacilityListJump';
 import { shunanEntranceCandidate } from './shunanPlatform6';
 import { shimonosekiHallCandidate } from './shimonosekiHallEntrance';
 import { kudamatsuHallCandidate } from './kudamatsuHallEntrance';
@@ -25,6 +28,7 @@ import { walkingEndpoint } from './EntranceRouteNotice';
 interface SteepPiece { a: Coordinate; b: Coordinate; grade: number }
 
 const MIN_STEEP_RUN_M = 25;
+const entranceComparison = import.meta.env.VITE_PRESENTATION_RELEASE !== '1' && import.meta.env.VITE_ENTRANCE_COMPARISON === '1';
 
 function steepRuns(segments: Segment[], budget: number): { pieces: SteepPiece[] } {
   const trimmed: (SteepPiece & { length: number })[] = [];
@@ -233,7 +237,7 @@ function useCatchment(id: string, origin: Coordinate, knownUnreachable: boolean,
   return { ...current, retry: () => setAttempt(n => n + 1) };
 }
 
-export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachable, focused, facilities, facilityState, retryFacilities, onFacility, minutes, scope, onMapFacilities, onEntranceRoutes }: {
+export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachable, focused, facilities, facilityState, retryFacilities, onFacility, minutes, scope, onMapFacilities, onEntranceRoutes, originGuide }: {
   map: L.Map | null; id: string; origin: Coordinate;
   dataUrl?: string;
   unreachable: Record<string, number | null> | null;
@@ -243,7 +247,9 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
   minutes: BakedWalkingMinutes;
   scope: string; onMapFacilities: (scope: string, ids: string[]) => void;
   onEntranceRoutes?: (scope: string, routes: Record<string, EntranceRoute>) => void;
+  originGuide?: ReactNode;
 }) {
+  const jumpSlot = useContext(FacilityListJumpSlot);
   // Pin the reviewed national inputs separately from the ordinary external road store.
   const pinnedSource = import.meta.env.VITE_ENTRANCE_STUDY === '1' ? entranceInputFor(id, origin) : null;
   const pinnedUrl = pinnedSource ? `${import.meta.env.BASE_URL}data/entrance-walk/${catchmentFile(id)}` : undefined;
@@ -345,13 +351,18 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
     return () => { map.off('resize', focus); };
   }, [map, id, displayed, approach, origin, focused, loading, studyResult, minutes]);
 
-  return <section className="walking-panel mb-7" aria-labelledby="walk-title">
-    <h3 id="walk-title" className="baked-walking-title text-sm font-semibold">徒歩圏</h3>
-    {study && facilityState === 'ready' && <EntranceStudyPanel source={study} candidates={candidates} mode={studyMode} onMode={setStudyMode}
-      minutes={minutes} mismatches={studyResult.mismatches} comparison={import.meta.env.VITE_ENTRANCE_COMPARISON === '1'}
-      showFacilityList={import.meta.env.VITE_ENTRANCE_COMPARISON !== '1' && visibleCandidates.length > 0} />}
-    {catchmentError ? <section className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4" role="status">
-      <p className="text-sm">徒歩圏のデータを読み込めませんでした。</p><button className="mt-3 min-h-11 rounded-lg border bg-white px-4 text-sm" onClick={retryCatchment}>再読み込み</button>
+  const hasFacilityList = !loading && !catchmentError && !entranceOutside && facilityState === 'ready'
+    && visibleCandidates.some(candidate => entranceOnly || matchesFacilityFilter(candidate, facilityGroup));
+  return <>
+    {originGuide && hasFacilityList && jumpSlot && createPortal(<FacilityListJump entranceOnly={entranceOnly} />, jumpSlot)}
+    {originGuide}
+    <section className="walking-panel mb-7" aria-labelledby="walk-title">
+      <h3 id="walk-title" className="baked-walking-title text-sm font-semibold">徒歩圏</h3>
+      {study && facilityState === 'ready' && <EntranceStudyPanel source={study} candidates={candidates} mode={studyMode} onMode={setStudyMode}
+        minutes={minutes} mismatches={studyResult.mismatches} comparison={entranceComparison}
+        showFacilityList={!originGuide && !entranceComparison && hasFacilityList} />}
+      {catchmentError ? <section className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4" role="status">
+        <p className="text-sm">徒歩圏のデータを読み込めませんでした。</p><button className="mt-3 min-h-11 rounded-lg border bg-white px-4 text-sm" onClick={retryCatchment}>再読み込み</button>
     </section> : loading ? <p className="mt-4 text-sm" role="status">徒歩圏を準備しています…</p> : <>
       {!catchment && !entranceOnly ? <p className="mt-5 rounded-xl bg-amber-50 p-4 text-sm" role="status">{noCatchmentMessage(unreachable?.[id])}</p> : <>
         {entranceOnly && <div className="mt-5 rounded-xl bg-amber-50 p-4 text-sm" role="status">
@@ -367,5 +378,6 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
       </>}
     </>}
     {nearbyFallback && <NearbyFacilitiesPanel key={id} origin={origin} facilities={facilities} state={facilityState} retry={retryFacilities} onFacility={onFacility} scope={scope} onMapFacilities={onMapFacilities} />}
-  </section>;
+    </section>
+  </>;
 }

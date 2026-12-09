@@ -1,13 +1,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { presentationFiles } from './presentation-files.mts';
 const root=process.argv[2] || 'dist';
 const walkDataUrl=process.env.VITE_WALK_DATA_URL;
+const presentation=process.env.VITE_PRESENTATION_RELEASE === '1';
+const retained=presentation ? new Set(['index.html', ...presentationFiles(process.cwd(), process.env.VITE_ENTRANCE_STUDY === '1')]) : null;
+if(presentation && (!walkDataUrl || process.env.VITE_BOARDING_STUDY !== '1' || process.env.VITE_ENTRANCE_STUDY !== '1')) {
+ throw Error('Presentation release requires the regular walking data, boarding locations, and entrance routes');
+}
 const files=fs.readdirSync(root,{recursive:true}).filter(f=>fs.statSync(path.join(root,f)).isFile());
 for(const f of files){
  const normalized=f.split(path.sep).join('/');
+ if(presentation && /^assets\/(review-|route-living-|WalkingPanel-|walking-onoda|transport-source-review|boarding-location-confirmation|index-.*\.json$)/.test(normalized)) throw Error(`Prototype or redundant asset in presentation build: ${normalized}`);
  if(/^assets\/[^/]+\.json$/.test(normalized)){
   JSON.parse(fs.readFileSync(path.join(root,f),'utf8'));
+  continue;
+ }
+ if(presentation){
+  if(!retained.has(normalized) && !/^assets\/[\w.-]+\.(js|css|png)$/.test(normalized)) throw Error(`Unexpected presentation file: ${normalized}`);
   continue;
  }
  if(!/^(index\.html|review\.html|route-living\.html|about\.html|third-party-notices\.txt|data\/(bus_stop|baked-bus-stops|shopping|civic-facilities|review-stops|review-national)\.geojson|data\/(walking-onoda|review-routes|walk-unreachable|route-living-pilot|route-living-facilities|transport-source-review|facility-current|facility-audit|facility-contacts|facility-guidance|facility-release-additions)\.json|data\/(walk|entrance-walk)\/[\w.-]+\.json|assets\/[\w.-]+\.(js|css|png))$/.test(f.replaceAll('\\','/'))) throw Error(`Unexpected release file: ${f}`);
@@ -26,7 +37,12 @@ if(process.env.VITE_ENTRANCE_STUDY === '1') {
  }
  console.log('Entrance inputs verified: 23 reviewed national origins, source bytes and SHA-256 match.');
 }
-for(const file of ['index.html','about.html','third-party-notices.txt','data/bus_stop.geojson','data/shopping.geojson','data/civic-facilities.geojson','data/walking-onoda.json','data/baked-bus-stops.geojson','data/walk-unreachable.json',...(walkDataUrl?[]:['data/walk/index.json'])]) if(!files.includes(file)&&!files.includes(file.replaceAll('/','\\')))throw Error(`Missing release file ${file}`);
+if(!presentation) for(const file of ['index.html','about.html','third-party-notices.txt','data/bus_stop.geojson','data/shopping.geojson','data/civic-facilities.geojson','data/walking-onoda.json','data/baked-bus-stops.geojson','data/walk-unreachable.json',...(walkDataUrl?[]:['data/walk/index.json'])]) if(!files.includes(file)&&!files.includes(file.replaceAll('/','\\')))throw Error(`Missing release file ${file}`);
+if(presentation) for(const file of retained) {
+ const target=path.join(root,file);
+ if(!fs.existsSync(target)) throw Error(`Missing presentation file: ${file}`);
+ if(file !== 'index.html' && !fs.readFileSync(target).equals(fs.readFileSync(path.join('public',file)))) throw Error(`Stale presentation file: ${file}`);
+}
 const guidancePath='data/facility-guidance.json';
 if(!files.includes(guidancePath)&&!files.includes(guidancePath.replaceAll('/','\\')))throw Error('Missing facility guidance');
 if(!fs.readFileSync('public/'+guidancePath).equals(fs.readFileSync(path.join(root,guidancePath))))throw Error('Stale facility guidance');
@@ -34,21 +50,33 @@ const releaseGuidance=JSON.parse(fs.readFileSync(path.join(root,guidancePath),'u
 if(!Array.isArray(releaseGuidance.reviews)||new Set(releaseGuidance.reviews.map(r=>r.id)).size!==releaseGuidance.reviews.length)throw Error('Invalid facility guidance IDs');
 console.log('Facility guidance verified: '+releaseGuidance.reviews.length+' original-ID records; published bytes match source.');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-for(const file of ['route-living-pilot','route-living-facilities','transport-source-review'])if(!fs.readFileSync(`public/data/${file}.json`).equals(fs.readFileSync(path.join(root,`data/${file}.json`))))throw Error(`Stale route study: ${file}`);
+if(!presentation) {
+ for(const file of ['route-living-pilot','route-living-facilities','transport-source-review'])if(!fs.readFileSync(`public/data/${file}.json`).equals(fs.readFileSync(path.join(root,`data/${file}.json`))))throw Error(`Stale route study: ${file}`);
 const studyHtml=fs.readFileSync(path.join(root,'route-living.html'),'utf8');
 for(const m of studyHtml.matchAll(/(?:src|href)="(\.\/assets\/[^"#]+)"/g))if(!fs.existsSync(path.join(root,m[1])))throw Error(`Missing study asset ${m[1]}`);
+}
 if(files.some(f=>/^assets\/maplibre-gl-worker-[\w-]+\.js$/.test(f.replaceAll('\\','/'))))throw Error('Alternative basemap worker must not be published');
 const basemapScripts=files.filter(f=>/^assets\/[\w.-]+\.js$/.test(f.replaceAll('\\','/'))).map(f=>fs.readFileSync(path.join(root,f),'utf8'));
+if(presentation) {
+ const about=fs.readFileSync(path.join(root,'about.html'),'utf8');
+ const forbidden=/walking-onoda\.json|route-living\.html|review\.html|boarding-location-confirmation\.pdf|乗り場表示の試作|おのだ周辺の徒歩圏試作/u;
+ if([html,about,...basemapScripts].some(source=>forbidden.test(source))) throw Error('Prototype link or wording in presentation build');
+ for(const [,href] of about.matchAll(/href="((?:data\/|third-party-notices\.txt)[^"#]*)"/g)) {
+  if(!retained.has(href)) throw Error(`An attribution link is missing from the presentation release: ${href}`);
+ }
+}
 if(!basemapScripts.some(s=>s.includes('https://tile.openstreetmap.org/{z}/{x}/{y}.png')))throw Error('Missing original OpenStreetMap background');
 if(basemapScripts.some(s=>s.includes('tiles.openfreemap.org')||s.includes('maps/soft.json')||s.includes('cyberjapandata.gsi.go.jp/xyz/seamlessphoto')||s.includes('cyberjapandata.gsi.go.jp/xyz/pale')))throw Error('Alternative background remains in the published app');
 console.log('Original OpenStreetMap background preserved; alternative backgrounds and workers absent.');
 for(const m of html.matchAll(/(?:src|href)="(\.\/assets\/[^"#]+)"/g)) if(!fs.existsSync(path.join(root,m[1])))throw Error(`Missing asset ${m[1]}`);
 if(/(?:src|href)="\/assets\//.test(html))throw Error('Absolute asset path prevents subdirectory deployment');
-for(const file of ['bus_stop.geojson','shopping.geojson','civic-facilities.geojson','baked-bus-stops.geojson','walk-unreachable.json','facility-current.json','facility-audit.json','facility-release-additions.json']) if(!fs.readFileSync(`public/data/${file}`).equals(fs.readFileSync(path.join(root,'data',file))))throw Error(`Stale data: ${file}`);
+if(!presentation) {
+ for(const file of ['bus_stop.geojson','shopping.geojson','civic-facilities.geojson','baked-bus-stops.geojson','walk-unreachable.json','facility-current.json','facility-audit.json','facility-release-additions.json']) if(!fs.readFileSync(`public/data/${file}`).equals(fs.readFileSync(path.join(root,'data',file))))throw Error(`Stale data: ${file}`);
 if(!fs.readFileSync('public/data/walking-onoda.json').equals(fs.readFileSync(path.join(root,'data/walking-onoda.json'))))throw Error('Stale walking graph');
 const bus=JSON.parse(fs.readFileSync(path.join(root,'data/bus_stop.geojson'),'utf8'));
 if(bus.features.length!==1085)throw Error('Unexpected bus stop count');
-console.log(`Release verified: ${files.length} files; 1085 original OSM records for comparison/pilot; source data matches dist.`);
+}
+console.log(`Release verified: ${files.length} files; ${presentation ? 'presentation manifest and source data match' : 'developer review and pilot data match'}.`);
 const official=JSON.parse(fs.readFileSync(path.join(root,'data/review-stops.geojson'),'utf8'));
 const routes=JSON.parse(fs.readFileSync(path.join(root,'data/review-routes.json'),'utf8'));
 if(official.features.length!==972||new Set(official.features.map(f=>f.id)).size!==972)throw Error('Review stop count/IDs');
@@ -56,9 +84,11 @@ for(const [city,count] of [['hikari',172],['iwakuni',800]])if(official.features.
 const routeIds=new Set(routes.map(r=>r.id));
 if(official.features.some(f=>f.properties.stale_route_warning||f.properties.publication_status!=='ready-as-separate-source-layer'||f.properties.license!=='CC-BY-4.0'||f.properties.route_ids.some(id=>!routeIds.has(id))))throw Error('Invalid review candidate');
 for(const file of ['review-stops.geojson','review-routes.json'])if(!fs.readFileSync(`public/data/${file}`).equals(fs.readFileSync(path.join(root,'data',file))))throw Error(`Stale review data ${file}`);
-const review=fs.readFileSync(path.join(root,'review.html'),'utf8');
+if(!presentation){
+ const review=fs.readFileSync(path.join(root,'review.html'),'utf8');
 for(const m of review.matchAll(/(?:src|href)="(\.\/assets\/[^"#]+)"/g))if(!fs.existsSync(path.join(root,m[1])))throw Error(`Missing review asset ${m[1]}`);
-console.log('Review verified: Hikari 172 + Iwakuni 800; source IDs and route references valid.');
+}
+console.log('Municipal stop catalog verified: Hikari 172 + Iwakuni 800; source IDs and route references valid.');
 const national=JSON.parse(fs.readFileSync(path.join(root,'data/review-national.geojson'),'utf8'));
 if(national.features.length!==4418||new Set(national.features.map(f=>f.id)).size!==4418||national.features.some(f=>f.properties.source_year!==2022||f.properties.license!=='CC-BY-4.0'||f.geometry.type!=='Point'))throw Error('National data integrity');
 if(!fs.readFileSync('public/data/review-national.geojson').equals(fs.readFileSync(path.join(root,'data/review-national.geojson'))))throw Error('Stale national data');

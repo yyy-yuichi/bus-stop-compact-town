@@ -25,7 +25,7 @@ export default function LocationReviewPanel({ stop, map, scope, onMapFacilities 
     <strong>このピンの位置を確認中です</strong>
     <p>{stop.properties.boarding_guide?.location_description}</p>
     <p>位置と道路側の確認後、この地点の徒歩5・10・15分と周辺施設を追加します。</p>
-    {import.meta.env.VITE_CONFIRMATION_DOCUMENT === '1' && <a href={`${import.meta.env.BASE_URL}boarding-location-confirmation.pdf`} target="_blank" rel="noreferrer">地図付きの位置確認票を開く ↗</a>}
+    {import.meta.env.VITE_PRESENTATION_RELEASE !== '1' && import.meta.env.VITE_CONFIRMATION_DOCUMENT === '1' && <a href={`${import.meta.env.BASE_URL}boarding-location-confirmation.pdf`} target="_blank" rel="noreferrer">地図付きの位置確認票を開く ↗</a>}
     <details><summary>確認してほしいこと</summary><ol>{review.questions.map(q => <li key={q}>{q}</li>)}</ol>
       <p>{review.precision_notice}</p><p>{review.method}</p>
     </details>

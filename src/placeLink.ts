@@ -30,7 +30,7 @@ export function readPlaceLink(hash: string): SharedPlace | null {
     if (minutes !== '5' && minutes !== '10' && minutes !== '15') return null;
     return { kind, id, minutes: Number(minutes) as BakedWalkingMinutes };
   }
-  if (kind === 'pilot' && /^(node|way|relation)\/\d+$/.test(id)) {
+  if (import.meta.env?.VITE_PRESENTATION_RELEASE !== '1' && kind === 'pilot' && /^(node|way|relation)\/\d+$/.test(id)) {
     if (!params.has('minutes') && !params.has('speed')) return { kind, id };
     if (params.getAll('minutes').length !== 1 || params.getAll('speed').length !== 1) return null;
     const minutes = params.get('minutes');

@@ -16,17 +16,13 @@
   <ol>
     <li><strong>場所を探す。</strong> 検索欄に名前や地名を入力します。施設は住所や種類でも探せます。バス停の検索結果を選ぶと地図がその位置に移動します。施設の検索結果を選ぶと施設の詳細が開きます。検索欄の下にある「検索結果に戻る」で、入力した語の検索結果へ戻れます。</li>
     <li><strong>バス停を選ぶ。</strong> 地図上のバス停のマークを押すと詳細が開きます。広域表示の数字を押すと拡大します。数字は地図上の登録件数です。同じ座標の登録が重なる場合は、展開されたマークや選択一覧から地点を選べます。資料で関連が確認できた地点では、詳細の「別の乗り場を選ぶ」から切り替えられます。</li>
-    <li><strong>徒歩圏や周辺施設を見る。</strong> 計算済みの地点では「15分圏の施設候補」が表示されます。「周辺の施設」が出る地点では、そこから直線1km以内の施設を案内します。「近くのバス停から徒歩圏を見る」が表示された場合は、別の出発点の徒歩圏を開けます。候補の施設名を押すと詳細が開きます。</li>
+    <li><strong>徒歩圏や周辺施設を見る。</strong> 計算済みの地点では「15分圏の施設候補」が表示されます。「施設候補へ」や「入口経路へ」が出るときは、押すと該当する一覧へ移動します。「周辺の施設」が出る地点では、そこから直線1km以内の施設を案内します。「近くのバス停から徒歩圏を見る」が表示された場合は、別の出発点の徒歩圏を開けます。候補の施設名を押すと詳細が開きます。</li>
     <li><strong>表示を切り替える。</strong> 検索欄の右にある表示設定で、施設の種類や施設一覧を確認できます。バス停を選択中は、徒歩圏や周辺施設の候補を地図に表示します。候補の種類で絞り込むと地図にも反映します。「全体を表示」で表示中のバス停全体へ戻れます。</li>
-    <li><strong>場所を共有する。</strong> 詳細の「この場所のリンクをコピー」または「この徒歩条件のリンクをコピー」を使います。バス停の共有リンクを開いたときは、地図上のマークを押すと詳細が開きます。</li>
+    <li><strong>場所を共有する。</strong> 詳細の「この場所のリンクをコピー」または「この徒歩条件のリンクをコピー」を使います。バス停の共有リンクから、その登録地点の詳細を開けます。</li>
   </ol>
 
-  <h2>通常マップと試行ページ</h2>
-  <p>通常マップには、国の代表点4,418件と、市の登録点972件（岩国市800件・光市172件）を収録しています。資料で位置や方面を照合した個別の乗り場も表示します。方面や番号の根拠、確認が必要な点は、詳細の「方面・位置の根拠」などで確認できます。件数は元資料に基づく登録数です。実際に利用する際は、標柱や運行事業者の案内をご確認ください。</p>
-  <ul>
-    <li>表示設定から「おのだ周辺の徒歩圏試作」を開くと、7地点で徒歩5分・10分と歩く速さを試せます。「県全体のバス停に戻る」で通常マップへ戻ります。</li>
-    <li><a href="route-living.html">ひかりぐるりんバスで午前の買い物</a>では、光駅からイオン光店までの区間にある10停留所を対象に、利用日・買い物時間・帰着時刻などから時刻表上の往復候補を確認できます。対象期間・時刻表・照合内容は試行ページに掲載しています。</li>
-  </ul>
+  <h2>地図に表示するバス停と乗り場</h2>
+  <p>国の代表点4,418件、市の登録点972件（岩国市800件・光市172件）、個別の乗り場の案内を収録しています。方面や番号の根拠、確認が必要な点は、詳細の「方面・位置の根拠」などで確認できます。件数は元資料に基づく登録数です。利用する際は、標柱や運行事業者の案内をご確認ください。</p>
 
   <h2 id="walking">徒歩圏の計算方法</h2>
   <h3>国の代表点と計算済みの乗り場</h3>
@@ -34,13 +30,11 @@
   <p>出発地点から道路への接続には30mの上限があります。施設候補は別に、到達できる道路の線分と施設の登録位置・建物・敷地との間隔が30m以内かを判定します。時間は施設に近い道路上の地点までの目安です。入口までの通路、横断、工事、信号待ち、段差などは現地でご確認ください。閉店済みの施設や、地図上の位置に確認が必要と記録された施設などは候補から除外します。</p>
   <p>国の代表点は、同じ座標を小数5桁でまとめた3,946起点から計算しています。そのうち道路に接続できた3,657起点で道路範囲を表示します。個別の乗り場で徒歩圏を計算した場合は、その地点の座標を使います。</p>
   <p>個別に確認した入口経路は、終点とそこまでの時間を表示します。入口経路だけを案内する起点では、周辺施設の徒歩圏は未計算と表示します。</p>
-  <h3>おのだ周辺の従来の試作</h3>
-  <p>2026年9月8日に取得したOpenStreetMapの道路網を使い、道路に沿った距離を時速3kmまたは4kmで時間に換算します。出発地点と道路の接続は30m以内です。買い物候補はおのだサンパークを対象に、建物外形から25m以内の道路まで届くかで判定します。表示時間は建物付近の道路までの目安です。</p>
 
   <h2 id="sources">出典とデータ</h2>
   <h3>バス停と乗り場</h3>
   <p>国の代表点は<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P11-2022.html">国土数値情報・バス停留所2022年度版</a>、市の登録点は<a href="https://yamaguchi-opendata.jp/ckan/dataset/352080-gtfsjp">岩国市GTFS-JP</a>と<a href="https://yamaguchi-opendata.jp/ckan/dataset/352101_kotsu001">光市の交通データ</a>を加工しています。利用条件は<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>（<a href="https://www.city.iwakuni.lg.jp/soshiki/8/36369.html">岩国市の案内</a>・<a href="https://www.city.hikari.lg.jp/soshiki/1/johosuishin/site/2281.html">光市の案内</a>）。岩国市の登録点には<a href="https://www.city.iwakuni.lg.jp/soshiki/61/115174.html">由宇地区バス</a>の採用分を含みます。国・市の登録点はそれぞれの原IDと位置で扱います。</p>
-  <p>個別の乗り場には、交通事業者や自治体の公開案内・交通データ、OpenStreetMapの候補点と照合した記録があります。地点ごとの出典と確認範囲は詳細に記載しています。おのだ周辺の従来試作の出発点はOpenStreetMapの登録位置です。</p>
+  <p>個別の乗り場には、交通事業者や自治体の公開案内・交通データ、OpenStreetMapの候補点と照合した記録があります。地点ごとの出典と確認範囲は詳細に記載しています。</p>
   <h3>暮らしの施設</h3>
   <p>このアプリは以下の著作物を改変して利用しています。下松市の<a href="https://yamaguchi-opendata.jp/ckan/dataset/352071_park">都市公園一覧</a>、<a href="https://yamaguchi-opendata.jp/ckan/dataset/352071_preschool">子育て施設一覧</a>、<a href="https://yamaguchi-opendata.jp/ckan/dataset/352071_educational_institution">教育機関一覧</a>、<a href="https://yamaguchi-opendata.jp/ckan/dataset/352071_care_service">介護サービス事業所一覧</a>、山口県の<a href="https://yamaguchi-opendata.jp/ckan/dataset/care_service">介護サービス事業所一覧</a>。利用条件：<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>（<a href="https://www.city.kudamatsu.lg.jp/jyouhou/opendata.html">下松市の案内</a>・<a href="https://yamaguchi-opendata.jp/www/terms.html">県の利用規約</a>）。バス停と暮らしマップが分類・行集約・重複除外・GeoJSON変換を行っています。<a href="data/civic-facilities.geojson">自治体由来の施設データ</a>。</p>
   <p>施設には、OpenStreetMapと自治体の公開データをもとにした記録に加え、施設・事業者などの公式情報を確認して追記・更新した記録があります。施設の詳細で、出典、記録時点、確認できた内容を確認できます。位置、営業・利用条件などは、必要に応じて施設の案内をご確認ください。</p>
@@ -50,9 +44,7 @@
     <li><a href="data/review-national.geojson" download>国の代表点（GeoJSON）</a>、<a href="data/review-stops.geojson" download>岩国市・光市の登録点（GeoJSON）</a>、<a href="data/review-routes.json" download>岩国市・光市の収録路線（JSON）</a></li>
     <li><a href="data/baked-bus-stops.geojson" download>国の代表点からの徒歩圏の計算起点（GeoJSON）</a>、<a href="https://pub-64cdb45739c446ef86342de34ccd47a6.r2.dev/data/walk/index.json">国の代表点からの徒歩圏データ一覧（JSON）</a>、<a href="data/walk-unreachable.json" download>国の代表点で道路に接続できなかった起点（JSON）</a></li>
     <li><a href="data/shopping.geojson" download>施設の基礎データ（GeoJSON）</a>、<a href="data/civic-facilities.geojson" download>自治体由来の施設データ（GeoJSON）</a>、施設の更新・確認データ（<a href="data/facility-current.json">現況</a>・<a href="data/facility-audit.json">点検</a>・<a href="data/facility-contacts.json">連絡先</a>・<a href="data/facility-guidance.json">案内</a>）</li>
-    <li><a href="data/bus_stop.geojson" download>比較・徒歩圏試作のOpenStreetMapバス停原データ（GeoJSON）</a>、<a href="data/walking-onoda.json" download>おのだ周辺の徒歩圏試作用データ（JSON）</a></li>
   </ul>
-  <p>光市の往復試行ページでは、光市GTFSのバス停・路線とOpenStreetMap由来の施設図形を使っています。</p>
 
   <h2>通信について</h2>
   <p>背景地図はOpenStreetMapから、国の代表点の徒歩圏データはCloudflare R2から読み込みます。施設データや計算済みの個別乗り場の徒歩圏はサイトから配信します。これらの表示にはインターネット接続が必要で、配信元には通常の通信情報が送られます。公式案内などへのリンクを開くと外部サイトに移動します。</p>
