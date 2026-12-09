@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { ComponentProps } from 'react';
 import L from 'leaflet';
 import type { LoadState, ShoppingFeature } from './types';
 import { calculateWalk, inPilot, reachFacility, reachableLines, validateGraph } from './walking';
@@ -7,7 +8,7 @@ import { focusContent } from './mapLayout';
 import type { WalkingConditions } from './placeLink';
 import { hasMapLocationIssue, isFacilityWalkingCandidate, mapLocationExclusionNote } from './facilityMapLocation';
 
-export function useWalkingData(facilities: ShoppingFeature[], facilityState: LoadState) {
+function useWalkingData(facilities: ShoppingFeature[], facilityState: LoadState) {
   const [graph, setGraph] = useState<WalkingGraph | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -26,6 +27,14 @@ export function useWalkingData(facilities: ShoppingFeature[], facilityState: Loa
     return { data: { graph, facilities: selected }, error: false };
   }, [graph, facilities, facilityState]);
   return { data: joined.data, error: error || joined.error || facilityState === 'error', retry: () => setAttempt(n => n + 1) };
+}
+
+export function PilotWalkingPanel({ facilities, facilityState, retryFacilities, ...props }:
+  Omit<ComponentProps<typeof WalkingPanel>, 'data' | 'error' | 'retry'> & {
+    facilities: ShoppingFeature[]; facilityState: LoadState; retryFacilities: () => void;
+  }) {
+  const { data, error, retry } = useWalkingData(facilities, facilityState);
+  return <WalkingPanel {...props} data={data} error={error} retry={() => { retry(); retryFacilities(); }} />;
 }
 
 export default function WalkingPanel({ map, id, origin, data, error, retry, onSelect, onFacility, focused, conditions, onConditions, scope, onMapFacilities }: {

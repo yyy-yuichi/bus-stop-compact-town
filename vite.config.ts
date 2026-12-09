@@ -2,6 +2,29 @@ import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import fs from 'node:fs';
 import path from 'node:path';
+import { presentationFiles } from './scripts/presentation-files.mts';
+
+const presentation = process.env.VITE_PRESENTATION_RELEASE === '1';
+
+function copyPresentationFiles() {
+  let root: string;
+  let output: string;
+  return {
+    name: 'copy-presentation-files',
+    apply: 'build' as const,
+    configResolved(config: { root: string; build: { outDir: string } }) {
+      root = config.root;
+      output = path.resolve(root, config.build.outDir);
+    },
+    writeBundle() {
+      for (const file of presentationFiles(root, process.env.VITE_ENTRANCE_STUDY === '1')) {
+        const target = path.join(output, file);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.copyFileSync(path.join(root, 'public', file), target);
+      }
+    },
+  };
+}
 
 function keepConfirmationInStudy() {
   let output: string;
@@ -20,4 +43,9 @@ function keepConfirmationInStudy() {
 }
 
 // This app has no client-side routes. Relative assets also support a subdirectory.
-export default defineConfig({ base: './', plugins: [tailwindcss(), keepConfirmationInStudy()], build: { rollupOptions: { input: ['index.html', 'review.html', 'route-living.html'] } } });
+export default defineConfig({
+  base: './',
+  publicDir: presentation ? false : 'public',
+  plugins: [tailwindcss(), presentation ? copyPresentationFiles() : keepConfirmationInStudy()],
+  build: { rollupOptions: { input: presentation ? ['index.html'] : ['index.html', 'review.html', 'route-living.html'] } },
+});

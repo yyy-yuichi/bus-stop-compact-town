@@ -1,8 +1,10 @@
 # 静的サイト公開手順
 
-通常マップは国のバス停4,418レコード、市の登録点972件（岩国800＋光172）、27分類の生活施設と参考記録を扱います。施設は全7,764件、通常7,708件、参考56件。光市1路線の往復検証ページは route-living.html です。原本や作業用ソースを公開サイトへ混ぜず、verify-release.mjsで配信対象を確認します。
+公開マップは国のバス停4,418レコード、市の登録点972件（岩国800＋光172）、個別の乗り場と暮らしの施設を扱います。GitHub Actionsの検証・Pagesは `VITE_PRESENTATION_RELEASE=1` でビルドし、`scripts/presentation-files.mts` の許可リストを使います。原本や作業用ソースを配信せず、`verify-release.mjs` で実配信物を検査します。
 
-乗り場表示・同名別原点の徒歩圏を含む現在版は、ビルド時に `VITE_BOARDING_STUDY=1` を設定する。GitHubの検証workflowとPages workflowは設定済み。設定を外したビルドでは乗り場試作データを読み込まない。
+公開版の個別乗り場と入口経路には `VITE_BOARDING_STUDY=1` と `VITE_ENTRANCE_STUDY=1` が必要です。GitHub Actionsでは設定済みです。
+
+おのだ7地点の旧徒歩試作、`review.html` の比較画面、光市ぐるりんバスの `route-living.html` は、発表版から導線・HTML・専用データを除外します。通常のおのだの施設・停留所は公開マップに残ります。試作のソース、時刻表・運行日・予約条件の検証原本、テストはリポジトリで維持します。開発時は `VITE_PRESENTATION_RELEASE` を外して既存の試作ページを再現できます。 [光市の検証記録と元の保存先](route-living-pilot-20260914.md)
 
 位置確認用PDFは問い合わせ準備資料であり、GitHubのソース・配信物へ含めない。本人限定の確認環境で必要な場合だけ、別の `VITE_CONFIRMATION_DOCUMENT=1` を設定してリンクとPDFを含める。
 
@@ -14,6 +16,8 @@ Node.js 24でプロジェクト直下から実行します。
 
 ```sh
 npm ci
+export VITE_PRESENTATION_RELEASE=1 VITE_BOARDING_STUDY=1 VITE_ENTRANCE_STUDY=1
+# VITE_WALK_DATA_URL と各乗り場の公開フラグも pages.yml と揃える
 npm run build
 node scripts/verify-release.mjs
 npm run test:places

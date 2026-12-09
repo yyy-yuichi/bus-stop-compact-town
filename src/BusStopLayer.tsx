@@ -1,9 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import type { BusCollection, BusFeature, ShoppingFeature } from './types';
 import { INITIAL_VIEW } from './mapConfig';
 import BusStopDrawer from './BusStopDrawer';
-import WalkingPanel, { useWalkingData } from './WalkingPanel';
 import BakedWalkingPanel, { useUnreachableStops } from './BakedWalkingPanel';
 import type { Coordinate } from './walking';
 import { nationalCatalog, nationalCatchmentId, municipalCatalog, pilotCatalog } from './stopCatalog';
@@ -36,7 +35,9 @@ import { addPrefectureHallPlatforms } from './prefectureHallEntrance';
 import { addDailyEntrancePlatforms } from './dailyEntranceRoutes';
 
 const boardingStudy = import.meta.env.VITE_BOARDING_STUDY === '1';
-const entranceComparison = import.meta.env.VITE_ENTRANCE_COMPARISON === '1';
+const presentation = import.meta.env.VITE_PRESENTATION_RELEASE === '1';
+const entranceComparison = !presentation && import.meta.env.VITE_ENTRANCE_COMPARISON === '1';
+const PilotWalkingPanel = presentation ? null : lazy(() => import('./WalkingPanel').then(module => ({ default: module.PilotWalkingPanel })));
 
 export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | null; onSelectionChange: (selected: boolean) => void }) {
   const [stops, setStops] = useState<BusFeature[]>([]);
@@ -59,7 +60,6 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
   const pendingDetail = useRef(false);
   const initialOverview = useRef(true);
   const shopping = useShoppingData();
-  const walking = useWalkingData(shopping.features, shopping.loading ? 'loading' : shopping.error ? 'error' : 'ready');
   const unreachable = useUnreachableStops();
   const [categories, setCategories] = useState<ShoppingCategory[]>(SHOPPING_CATEGORIES.map(c => c.id));
   const [facilitySelection, setFacilitySelection] = useState<{ feature: ShoppingFeature; roadMinutes?: number } | null>(null);
@@ -98,7 +98,7 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
       const response = await fetch(`${import.meta.env.BASE_URL}data/${name}`, { signal: abort.signal });
       if (!response.ok) throw Error('Data unavailable'); return response.json();
     };
-    const request: Promise<BusCollection> = mode === 'national'
+    const request: Promise<BusCollection> = presentation || mode === 'national'
       ? Promise.all([
           get('review-national.geojson').then(nationalCatalog),
           Promise.all([get('review-stops.geojson'), get('review-routes.json')])
@@ -146,7 +146,7 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
     setSharedPlace(null); setShareWarning(false);
     setFacilitySelection(null);
     setLocated(id);
-    if (mode === 'national' && /^(node|way|relation)\//.test(id) && !stops.some(s => s.id === id && s.properties.source_kind === 'boarding-study')) {
+    if (!presentation && mode === 'national' && /^(node|way|relation)\//.test(id) && !stops.some(s => s.id === id && s.properties.source_kind === 'boarding-study')) {
       pendingSelection.current = id;
       pendingDetail.current = true;
       setMode('pilot');
@@ -217,7 +217,7 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
     setSharedPlace(null); setShareWarning(false);
     setSelected(''); setFacilitySelection(null); setWalkFacilities(null);
     setLocated(id); setLocateVersion(value => value + 1);
-    if (mode === 'national' && /^(node|way|relation)\//.test(id)
+    if (!presentation && mode === 'national' && /^(node|way|relation)\//.test(id)
       && !stops.some(stop => stop.id === id && stop.properties.source_kind === 'boarding-study')) {
       pendingSelection.current = id;
       pendingDetail.current = false;
@@ -244,6 +244,7 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
     else map?.setView(INITIAL_VIEW.center, INITIAL_VIEW.zoom);
   };
   const changeMode = () => {
+    if (presentation) return;
     setLocated(''); setLocateVersion(value => value + 1);
     setSharedPlace(null); setShareWarning(false); setFacilitySelection(null); setSelected('');
     setWalkFacilities(null);
@@ -254,26 +255,28 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
     setLocated(''); setLocateVersion(value => value + 1);
     setSelected(''); setFacilitySelection(null); setWalkFacilities(null);
   };
+  const originGuide = selectedStop && <BoardingGuidePanel stop={selectedStop} map={map}
+    active={!selectedFacility && !selectedStop.properties.boarding_walk} />;
   return <StopSelectionProvider map={map} stops={stops} selected={selected} onSelect={selectStop}
     active={!selectedFacility} browseKey={locateVersion}>
       <StopMarkers map={map} stops={stops} selected={selected} onSelect={selectStop} />
       <MapPanel selection={String(selectedFacility?.id || selected || located)} stops={stops} facilities={shopping.features} categories={categories} onCategories={values => { setCategories(values); if (selectedFacility && !values.includes(categoryOf(selectedFacility).id)) closeFacility(); }} onStop={locateStop} locatedStop={!selectedStop && !selectedFacility ? linkedStop : undefined} onOpenStop={selectStop} onFacility={selectFacility} mode={mode} busy={!stops.length && !failed} shoppingError={shopping.error} shoppingLoading={shopping.loading} retryShopping={shopping.retry} onMode={changeMode} onReturnSearch={returnToSearch} municipalFailed={municipalFailed} retryMunicipal={() => setAttempt(n => n + 1)} />
       <ShoppingLayer map={map} features={shownFacilities} selected={String(selectedFacility?.id || '')} onSelect={selectFacility} />
-      <button className="reset icon-button" onClick={reset} aria-label={mode === 'national' ? '山口県のバス停全体を表示' : '徒歩圏試作の7地点全体を表示'} title="全体を表示"><MapIcon name="reset" /></button>
+      <button className="reset icon-button" onClick={reset} aria-label={presentation || mode === 'national' ? '山口県のバス停全体を表示' : '徒歩圏試作の7地点全体を表示'} title="全体を表示"><MapIcon name="reset" /></button>
       {failed && <button className="data-error" onClick={() => setAttempt(n => n + 1)}>バス停を読み込めませんでした。再読み込み</button>}
       {boardingFailed && <button className="data-error" onClick={() => setAttempt(n => n + 1)}>乗り場の方面を読み込めませんでした。再読み込み</button>}
-      {shareWarning && <div className="link-notice" role="status"><p>リンクの場所または徒歩条件を確認できませんでした。名前で検索できます。</p><button className="icon-button" aria-label="リンクの案内を閉じる" onClick={() => setShareWarning(false)}><MapIcon name="close" /></button></div>}
+      {shareWarning && <div className="link-notice" role="status"><p>このリンク先は現在の地図で表示できません。地図の検索欄で場所を探せます。</p><button className="icon-button" aria-label="リンクの案内を閉じる" onClick={() => setShareWarning(false)}><MapIcon name="close" /></button></div>}
       {selectedStop && <BusStopDrawer stop={selectedStop} onClose={closeDrawer} hidden={!!selectedFacility} onNational={changeMode} walkingConditions={walkingConditions} bakedMinutes={bakedMinutes}>
         {entranceComparison && mode === 'national' && <label className="block text-sm mb-3">徒歩圏の時間
           <select className="block min-h-11 w-full rounded border px-2 mt-1" value={bakedMinutes} onChange={event => setBakedMinutes(Number(event.target.value) as BakedWalkingMinutes)}>
             <option value={5}>5分</option><option value={10}>10分</option><option value={15}>15分</option>
           </select>
         </label>}
-        <BoardingGuidePanel stop={selectedStop} map={map} active={!selectedFacility && !selectedStop.properties.boarding_walk} />
+        {!selectedStop.properties.boarding_walk && originGuide}
         {selectedStop.properties.boarding_guide?.review || selectedStop.properties.boarding_guide?.assignment_hold
           ? <LocationReviewPanel stop={selectedStop} map={map} scope={walkScope} onMapFacilities={showWalkFacilities} />
           : selectedStop.properties.boarding_walk
-          ? <BakedWalkingPanel onEntranceRoutes={showEntranceRoutes} scope={walkScope} onMapFacilities={showWalkFacilities} map={map} id={selectedStop.properties.boarding_walk.id} dataUrl={selectedStop.properties.boarding_walk.url} origin={selectedStop.geometry.coordinates as Coordinate} unreachable={selectedStop.properties.boarding_walk.url ? null : { [selected]: selectedStop.properties.boarding_walk.gap ?? null }} focused={!selectedFacility} facilities={shopping.features} facilityState={shopping.loading ? 'loading' : shopping.error ? 'error' : 'ready'} retryFacilities={shopping.retry} onFacility={selectFacility} minutes={bakedMinutes} />
+          ? <BakedWalkingPanel originGuide={originGuide} onEntranceRoutes={showEntranceRoutes} scope={walkScope} onMapFacilities={showWalkFacilities} map={map} id={selectedStop.properties.boarding_walk.id} dataUrl={selectedStop.properties.boarding_walk.url} origin={selectedStop.geometry.coordinates as Coordinate} unreachable={selectedStop.properties.boarding_walk.url ? null : { [selected]: selectedStop.properties.boarding_walk.gap ?? null }} focused={!selectedFacility} facilities={shopping.features} facilityState={shopping.loading ? 'loading' : shopping.error ? 'error' : 'ready'} retryFacilities={shopping.retry} onFacility={selectFacility} minutes={bakedMinutes} />
           : selectedStop.properties.source_kind === 'municipal' || selectedStop.properties.source_kind === 'boarding-study'
           ? <>
             <NearbyFacilitiesPanel key={selected} scope={walkScope} origin={selectedStop.geometry.coordinates as Coordinate} facilities={shopping.features} state={shopping.loading ? 'loading' : shopping.error ? 'error' : 'ready'} retry={shopping.retry} onFacility={selectFacility} onMapFacilities={showWalkFacilities} />
@@ -281,7 +284,11 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
           </>
           : mode === 'national'
           ? <BakedWalkingPanel onEntranceRoutes={showEntranceRoutes} scope={walkScope} onMapFacilities={showWalkFacilities} map={map} id={nationalCatchmentId(selectedStop)} origin={selectedStop.geometry.coordinates as Coordinate} unreachable={unreachable} focused={!selectedFacility} facilities={shopping.features} facilityState={shopping.loading ? 'loading' : shopping.error ? 'error' : 'ready'} retryFacilities={shopping.retry} onFacility={selectFacility} minutes={bakedMinutes} />
-          : <WalkingPanel scope={walkScope} onMapFacilities={showWalkFacilities} map={map} id={selected} origin={selectedStop.geometry.coordinates as Coordinate} {...walking} retry={() => { walking.retry(); shopping.retry(); }} onSelect={selectStop} onFacility={selectFacility} focused={!selectedFacility} conditions={walkingConditions} onConditions={setWalkingConditions} />}
+          : PilotWalkingPanel && <Suspense fallback={<p role="status">徒歩圏を準備しています…</p>}>
+            <PilotWalkingPanel scope={walkScope} onMapFacilities={showWalkFacilities} map={map} id={selected} origin={selectedStop.geometry.coordinates as Coordinate}
+              facilities={shopping.features} facilityState={shopping.loading ? 'loading' : shopping.error ? 'error' : 'ready'} retryFacilities={shopping.retry}
+              onSelect={selectStop} onFacility={selectFacility} focused={!selectedFacility} conditions={walkingConditions} onConditions={setWalkingConditions} />
+          </Suspense>}
       </BusStopDrawer>}
       {selectedFacility && <FacilityDrawer facility={selectedFacility} onClose={closeFacility} roadMinutes={facilitySelection?.roadMinutes} entranceRoute={entranceRoutes?.scope === walkScope ? entranceRoutes.routes[String(selectedFacility.id)] : undefined} returnStop={selectedStop ? { id: selected, name: selectedStop.properties.boarding_guide?.stop_name || selectedStop.properties['name:ja'] || selectedStop.properties.name || '名称未登録' } : undefined} />}
   </StopSelectionProvider>;

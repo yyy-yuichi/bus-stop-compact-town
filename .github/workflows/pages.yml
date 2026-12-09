@@ -36,6 +36,7 @@ jobs:
       VITE_ENTRANCE_STUDY: '1'
       VITE_ENTRANCE_COMPARISON: '0'
       VITE_LOCAL_ONLY: '0'
+      VITE_PRESENTATION_RELEASE: '1'
     steps:
       - name: Require WALK_DATA_URL
         run: |
