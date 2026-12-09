@@ -47,7 +47,7 @@ export default function BakedFacilityList({ candidates, group, onGroup, minutes,
   const label = GROUPS.find(g => g.id === group)!.name;
   const supermarketCount = group === 'shopping' ? filtered.filter(candidate => matchesFacilityFilter(candidate, 'supermarket')).length : 0;
   return <section className={entranceOnly ? 'mt-6' : 'mt-6 baked-facility-list'} aria-labelledby="baked-facilities-title">
-    <h4 id="baked-facilities-title" className="baked-facility-heading text-base font-bold">{entranceOnly ? '確認した入口経路' : `${minutes}分圏の施設候補`}</h4>
+    <h4 id="baked-facilities-title" tabIndex={-1} className="baked-facility-heading text-base font-bold">{entranceOnly ? '確認した入口経路' : `${minutes}分圏の施設候補`}</h4>
     {!entranceOnly && hasExcludedLocations && <>
       <p className="helper-text baked-facility-exclusion-text">{mapLocationExclusionNote}</p>
       <details className="baked-facility-exclusions">
