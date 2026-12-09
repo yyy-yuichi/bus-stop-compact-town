@@ -346,7 +346,7 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
   }, [map, id, displayed, approach, origin, focused, loading, studyResult, minutes]);
 
   return <section className="walking-panel mb-7" aria-labelledby="walk-title">
-    <h3 id="walk-title" className="text-sm font-semibold">徒歩圏</h3>
+    <h3 id="walk-title" className="baked-walking-title text-sm font-semibold">徒歩圏</h3>
     {study && facilityState === 'ready' && <EntranceStudyPanel source={study} candidates={candidates} mode={studyMode} onMode={setStudyMode} minutes={minutes} mismatches={studyResult.mismatches} comparison={import.meta.env.VITE_ENTRANCE_COMPARISON === '1'} />}
     {catchmentError ? <section className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4" role="status">
       <p className="text-sm">徒歩圏のデータを読み込めませんでした。</p><button className="mt-3 min-h-11 rounded-lg border bg-white px-4 text-sm" onClick={retryCatchment}>再読み込み</button>
