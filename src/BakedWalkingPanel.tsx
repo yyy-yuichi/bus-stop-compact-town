@@ -29,6 +29,24 @@ interface SteepPiece { a: Coordinate; b: Coordinate; grade: number }
 
 const MIN_STEEP_RUN_M = 25;
 const noEntranceRoutes: EntranceRoute[] = [];
+
+function afterActiveDrag(map: L.Map, draw: () => () => void) {
+  // Leaflet's map drag handler exposes moving() independently of its enabled state.
+  const handler = map.dragging as L.Handler & { moving?: () => boolean };
+  let frame = 0;
+  let remove: (() => void) | undefined;
+  const afterDrag = () => { frame = requestAnimationFrame(start); };
+  const start = () => {
+    if (handler.moving?.()) map.once('dragend', afterDrag);
+    else remove = draw();
+  };
+  start();
+  return () => {
+    map.off('dragend', afterDrag);
+    cancelAnimationFrame(frame);
+    remove?.();
+  };
+}
 const entranceComparison = import.meta.env.VITE_PRESENTATION_RELEASE !== '1' && import.meta.env.VITE_ENTRANCE_COMPARISON === '1';
 
 function steepRuns(segments: Segment[], budget: number): { pieces: SteepPiece[] } {
@@ -296,62 +314,73 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
 
   useEffect(() => {
     if (!map || (!displayed && !entranceOnly)) return;
-    const group = L.layerGroup().addTo(map);
-    const toLatLng = (line: Coordinate[]) => line.map(([lon, lat]) => L.latLng(lat, lon));
+    return afterActiveDrag(map, () => {
+      const group = L.layerGroup().addTo(map);
+      const toLatLng = (line: Coordinate[]) => line.map(([lon, lat]) => L.latLng(lat, lon));
 
-    if (displayed && catchment) {
-      for (const { color, lines } of bucketSegments(displayed, catchment.budget)) {
-        L.polyline(lines.map(toLatLng), { color, weight: BASE_WEIGHT, opacity: 0.9, interactive: false }).addTo(group);
+      if (displayed && catchment) {
+        for (const { color, lines } of bucketSegments(displayed, catchment.budget)) {
+          L.polyline(lines.map(toLatLng), { color, weight: BASE_WEIGHT, opacity: 0.9, interactive: false }).addTo(group);
+        }
       }
-    }
-    if (steepSummary) {
-      // 5%はバリアフリー道路の縦断勾配の上限、8%は手動車いすの自走限界の目安。
-      // 色相の違いだけで2階層を区別する（太さは共通）。
-      for (const { color, lines } of groupSteepPieces(steepSummary.pieces)) {
-        L.polyline(lines.map(toLatLng), { color, weight: STEEP_WEIGHT, lineCap: 'round', opacity: 1, interactive: false }).addTo(group);
+      if (steepSummary) {
+        // 5%はバリアフリー道路の縦断勾配の上限、8%は手動車いすの自走限界の目安。
+        // 色相の違いだけで2階層を区別する（太さは共通）。
+        for (const { color, lines } of groupSteepPieces(steepSummary.pieces)) {
+          L.polyline(lines.map(toLatLng), { color, weight: STEEP_WEIGHT, lineCap: 'round', opacity: 1, interactive: false }).addTo(group);
+        }
       }
-    }
-    if (approach) {
-      L.polyline(toLatLng(approach.points), { color: '#075985', weight: 4, interactive: false }).addTo(group);
-    }
-    let entranceRenderer: L.SVG | undefined;
-    for (const route of displayedEntranceRoutes) {
-      const line = entranceRouteWithin(route, minutes * WALKING_METERS_PER_MINUTE);
-      if (line.length < 2) continue;
-      if (route.endLabel) entranceRenderer ??= L.svg();
-      L.polyline(toLatLng(line), { color: '#5b21b6', weight: 5, opacity: 0.9, interactive: false,
-        ...(route.endLabel ? { renderer: entranceRenderer, className: 'verified-entrance-line' } : {}) }).addTo(group);
-      if (route.endLabel && route.meters <= minutes * WALKING_METERS_PER_MINUTE) {
-        const end = route.points.at(-1)!;
-        L.circleMarker([end[1], end[0]], { radius: 5, color: '#5b21b6', fillOpacity: 1 })
-          .bindTooltip(route.endLabel, { permanent: true, direction: 'top' }).addTo(group);
+      if (approach) {
+        L.polyline(toLatLng(approach.points), { color: '#075985', weight: 4, interactive: false }).addTo(group);
       }
-      if (route.startLabel) {
-        const start = route.points[0];
-        L.circleMarker([start[1], start[0]], { radius: 5, color: '#5b21b6', fillOpacity: 1 })
-          .bindTooltip(route.startLabel).addTo(group);
+      let entranceRenderer: L.SVG | undefined;
+      for (const route of displayedEntranceRoutes) {
+        const line = entranceRouteWithin(route, minutes * WALKING_METERS_PER_MINUTE);
+        if (line.length < 2) continue;
+        if (route.endLabel) entranceRenderer ??= L.svg();
+        L.polyline(toLatLng(line), { color: '#5b21b6', weight: 5, opacity: 0.9, interactive: false,
+          ...(route.endLabel ? { renderer: entranceRenderer, className: 'verified-entrance-line' } : {}) }).addTo(group);
+        if (route.endLabel && route.meters <= minutes * WALKING_METERS_PER_MINUTE) {
+          const end = route.points.at(-1)!;
+          L.circleMarker([end[1], end[0]], { radius: 5, color: '#5b21b6', fillOpacity: 1 })
+            .bindTooltip(route.endLabel, { permanent: true, direction: 'top' }).addTo(group);
+        }
+        if (route.startLabel) {
+          const start = route.points[0];
+          L.circleMarker([start[1], start[0]], { radius: 5, color: '#5b21b6', fillOpacity: 1 })
+            .bindTooltip(route.startLabel).addTo(group);
+        }
       }
-    }
-    const roadJoin = approach?.points[approach.points.length - 1] ?? origin;
-    if (catchment && (approach || !catchment.approach)) {
-      L.polyline(toLatLng([roadJoin, catchment.snap]), { color: '#334155', weight: 3, dashArray: '3 5', interactive: false }).addTo(group);
-    }
-    L.circleMarker([origin[1], origin[0]], { radius: 10, fillColor: '#174f9d', fillOpacity: 1, color: 'white', weight: 3, interactive: false }).addTo(group);
-    const legend = catchment ? createLegendControl(catchment.budget, minutes, !!approach) : null;
-    legend?.addTo(map);
-    return () => { group.remove(); entranceRenderer?.remove(); legend?.remove(); };
+      const roadJoin = approach?.points[approach.points.length - 1] ?? origin;
+      if (catchment && (approach || !catchment.approach)) {
+        L.polyline(toLatLng([roadJoin, catchment.snap]), { color: '#334155', weight: 3, dashArray: '3 5', interactive: false }).addTo(group);
+      }
+      L.circleMarker([origin[1], origin[0]], { radius: 10, fillColor: '#174f9d', fillOpacity: 1, color: 'white', weight: 3, interactive: false }).addTo(group);
+      const legend = catchment ? createLegendControl(catchment.budget, minutes, !!approach) : null;
+      legend?.addTo(map);
+      return () => { group.remove(); entranceRenderer?.remove(); legend?.remove(); };
+    });
   }, [map, catchment, displayed, approach, origin, steepSummary, minutes, displayedEntranceRoutes, entranceOnly]);
 
   useEffect(() => {
     if (!map || !focused || loading) return;
-    const entrancePoints = displayedEntranceRoutes.flatMap(route => entranceRouteWithin(route, minutes * WALKING_METERS_PER_MINUTE));
-    const points = [...(displayed?.segments.flatMap(s => [s.a, s.b]) ?? []), ...(approach?.points ?? []), ...entrancePoints]
-      .map(([lon, lat]) => L.latLng(lat, lon));
-    const bounds = L.latLngBounds([...points, L.latLng(origin[1], origin[0])]);
-    const focus = () => focusContent(map, bounds, 17);
-    focus();
-    map.on('resize', focus);
-    return () => { map.off('resize', focus); };
+    let west = origin[0], east = origin[0], south = origin[1], north = origin[1];
+    const include = ([lon, lat]: Coordinate) => {
+      west = Math.min(west, lon); east = Math.max(east, lon);
+      south = Math.min(south, lat); north = Math.max(north, lat);
+    };
+    for (const { a, b } of displayed?.segments ?? []) { include(a); include(b); }
+    for (const point of approach?.points ?? []) include(point);
+    for (const route of displayedEntranceRoutes) {
+      for (const point of entranceRouteWithin(route, minutes * WALKING_METERS_PER_MINUTE)) include(point);
+    }
+    const bounds = L.latLngBounds([south, west], [north, east]);
+    return afterActiveDrag(map, () => {
+      const focus = () => focusContent(map, bounds, 17);
+      focus();
+      map.on('resize', focus);
+      return () => { map.off('resize', focus); };
+    });
   }, [map, id, displayed, approach, origin, focused, loading, displayedEntranceRoutes, minutes]);
 
   const hasFacilityList = !loading && !catchmentError && !entranceOutside && facilityState === 'ready'
