@@ -6,6 +6,7 @@ import { searchPlaces } from '../src/placeSearch.ts';
 import { mapFacilities } from '../src/facilityVisibility.ts';
 import { SHOPPING_CATEGORIES } from '../src/facilityCatalog.ts';
 import { placeLink, readPlaceLink } from '../src/placeLink.ts';
+import { facilitySources, resolveMapFacilities } from '../src/resolveMapFacilities.ts';
 
 const read = name => JSON.parse(fs.readFileSync(`public/data/${name}`, 'utf8'));
 const raw = [...read('shopping.geojson').features, ...read('civic-facilities.geojson').features];
@@ -146,9 +147,11 @@ assert.throws(() => applyFacilityCurrent([...raw, raw[0]], patch));
 const pastSchedule = structuredClone(daimar);
 pastSchedule.properties.freshness_review.effective_at = '2020-01-01';
 assert(facilityAvailable(pastSchedule), 'A past planned date is still unconfirmed');
-const loader = fs.readFileSync('src/shoppingData.ts', 'utf8');
-assert(loader.includes('data/facility-current.json') && loader.includes('data/facility-release-additions.json') &&
-  loader.includes('applyReleaseFacilityAdditions(collections.flat(), reviews, releaseData)'));
+const mapFacilitiesById = new Map(resolveMapFacilities(facilitySources.map(read)).map(record => [record.id, record]));
+assert.equal(mapFacilitiesById.get(closed.id)?.properties.freshness_review?.status, 'closed');
+for (const record of read('facility-release-additions.json').stores) {
+  assert(mapFacilitiesById.has(record.id), `Missing release facility ${record.id}`);
+}
 assert(fs.readFileSync('src/WalkingPanel.tsx', 'utf8').includes('.filter(isFacilityWalkingCandidate)'));
 console.log(JSON.stringify({ original_records: raw.length, current_records_including_history: current.length, previous_local_batch_additions: 72, relocation_batch_additions: 4, relocation_followup_additions: 4, cumulative_updates: patch.updates.length, cumulative_additions: patch.additions.length, cumulative_closures: current.filter(f=>f.properties.freshness_review?.status==='closed').length, reviewed_duplicate_records: current.filter(f=>f.properties.duplicate_of).length, invalid_overlays_rejected: rejected, extra_partial_date_rejections: 9, raw_ID_geometry_service_history_preserved: true, search_nearby_walk_map_checks: 'passed' }));
 

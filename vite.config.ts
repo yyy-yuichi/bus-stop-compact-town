@@ -1,8 +1,10 @@
 import { defineConfig } from 'vite';
+import type { UserConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { presentationFiles } from './scripts/presentation-files.mts';
+import { startupAssets } from './scripts/startup-assets.mts';
 
 const presentation = process.env.VITE_PRESENTATION_RELEASE === '1';
 
@@ -43,9 +45,18 @@ function keepConfirmationInStudy() {
 }
 
 // This app has no client-side routes. Relative assets also support a subdirectory.
-export default defineConfig({
-  base: './',
-  publicDir: presentation ? false : 'public',
-  plugins: [tailwindcss(), presentation ? copyPresentationFiles() : keepConfirmationInStudy()],
-  build: { rollupOptions: { input: presentation ? ['index.html'] : ['index.html', 'review.html', 'route-living.html'] } },
+export default defineConfig(({ command }): UserConfig => {
+  const assets = presentation && command === 'build' ? startupAssets(process.cwd()) : [];
+  return {
+    base: './',
+    publicDir: presentation ? false : 'public',
+    define: { __STARTUP_DATA__: JSON.stringify(assets.length ? Object.fromEntries(assets.map(asset => [asset.key, asset.fileName])) : null) },
+    plugins: [tailwindcss(), presentation ? copyPresentationFiles() : keepConfirmationInStudy(), {
+      name: 'emit-startup-data',
+      generateBundle() {
+        for (const asset of assets) this.emitFile({ type: 'asset', fileName: asset.fileName, source: asset.content });
+      },
+    }],
+    build: { rollupOptions: { input: presentation ? ['index.html'] : ['index.html', 'review.html', 'route-living.html'] } },
+  };
 });

@@ -1,6 +1,7 @@
 import type { LatLngTuple, MapOptions } from 'leaflet';
 
 export const INITIAL_VIEW = { center: [34.17, 131.58] as LatLngTuple, zoom: 9 };
+export const MOBILE_COUNTY_VIEW = { center: [34.22, 131.55] as LatLngTuple, zoom: 9.5 };
 
 export const STANDARD_BASEMAP = {
   url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',

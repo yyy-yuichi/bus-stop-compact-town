@@ -6,7 +6,7 @@ import './style.css';
 import MapIcon from './MapIcon';
 
 import BusStopLayer from './BusStopLayer';
-import { INITIAL_VIEW, MAP_OPTIONS } from './mapConfig';
+import { INITIAL_VIEW, MAP_OPTIONS, MOBILE_COUNTY_VIEW } from './mapConfig';
 import useBasemap from './useBasemap';
 
 function App() {
@@ -19,7 +19,9 @@ function App() {
 
   useEffect(() => {
     if (!container.current) return;
-    const map = L.map(container.current, MAP_OPTIONS).setView(INITIAL_VIEW.center, INITIAL_VIEW.zoom);
+    const view = import.meta.env.VITE_PRESENTATION_RELEASE === '1' && !window.location.hash
+      && window.matchMedia('(max-width: 1000px)').matches ? MOBILE_COUNTY_VIEW : INITIAL_VIEW;
+    const map = L.map(container.current, MAP_OPTIONS).setView(view.center, view.zoom);
     setMapInstance(map);
     L.control.zoom({ position: 'bottomright', zoomInTitle: '地図を拡大', zoomOutTitle: '地図を縮小' }).addTo(map);
     L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map);
