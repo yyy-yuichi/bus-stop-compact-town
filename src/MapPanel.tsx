@@ -1,5 +1,5 @@
 import { FACILITY_GROUPS, facilityCategory } from './facilityCatalog';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { BusFeature, ShoppingFeature } from './types';
 import { SHOPPING_CATEGORIES, categoryOf } from './shoppingData';
 import type { ShoppingCategory } from './shoppingData';
@@ -37,6 +37,7 @@ interface Props {
 export default function MapPanel({ stops, facilities, searchEntries, categories, onCategories, onStop, locatedStop, onOpenStop, onFacility, mode, onMode, busy, onQueryChange, shoppingError, shoppingLoading, retryShopping, selection, onReturnSearch, municipalFailed, retryMunicipal }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState('');
+  const resultQuery = useDeferredValue(query);
   const [resultsOpen, setResultsOpen] = useState(true);
   const [listOpen, setListOpen] = useState(false);
   const [listLimit, setListLimit] = useState(24);
@@ -54,6 +55,9 @@ export default function MapPanel({ stops, facilities, searchEntries, categories,
   useEffect(() => { setListLimit(24); }, [categories]);
   useEffect(() => { if (selection) { setExpanded(false); setResultsOpen(false); } else setResultsOpen(true); }, [selection]);
   const term = query.trim();
+  const resultTerm = resultQuery.trim();
+  const resultsCurrent = query === resultQuery;
+  const showResults = Boolean(term && resultTerm && resultsOpen);
   const locatedChoice = locatedStop ? choiceText(locatedStop) : null;
   useEffect(() => {
     if (!resultsOpen && locatedStop && focusOpenStop.current) {
@@ -61,10 +65,10 @@ export default function MapPanel({ stops, facilities, searchEntries, categories,
       focusOpenStop.current = false;
     }
   }, [locatedStop, resultsOpen]);
-  const searching = Boolean(term);
+  const searching = Boolean(resultTerm);
   const stopEntries = useMemo(() => searching ? stopSearchIndex(stops) : [], [stops, searching]);
   const entries = useMemo(() => searchEntries ?? (searching ? facilitySearchIndex(facilities) : []), [searchEntries, facilities, searching]);
-  const matches = useMemo(() => ({ stops: searchStops(query, stopEntries), facilities: searchFacilities(query, entries) }), [query, stopEntries, entries]);
+  const matches = useMemo(() => ({ stops: searchStops(resultQuery, stopEntries), facilities: searchFacilities(resultQuery, entries) }), [resultQuery, stopEntries, entries]);
   const changeQuery = (value: string) => { onQueryChange?.(); pendingFocus.current = null; focusOpenStop.current = false; setQuery(value); setResultsOpen(true); setLimits({ facilities: 12, stops: 12 }); };
   const clearQuery = () => { changeQuery(''); document.getElementById('place-search')?.focus(); };
   const byCategory = useMemo(() => {
@@ -86,7 +90,7 @@ export default function MapPanel({ stops, facilities, searchEntries, categories,
       <span><strong>{name}</strong>{note && <small>{note}</small>}{exclusion && <small className="facility-map-location-warning">{exclusion}</small>}<small>{city ? `${city} · ` : ''}{category.name}</small>{audit && <small className={`audit-badge audit-${status}`}>{audit}</small>}{location && <small className="facility-map-location-warning">{location}</small>}</span><span className="row-arrow" aria-hidden="true">›</span>
     </button>;
   };
-  return <aside className={`map-panel${expanded ? ' is-expanded' : ''}${term && resultsOpen ? ' is-searching' : ''}`} aria-label="地図の検索と表示設定">
+  return <aside className={`map-panel${expanded ? ' is-expanded' : ''}${showResults ? ' is-searching' : ''}`} aria-label="地図の検索と表示設定">
     <div className="search-field"><MapIcon name="search" /><label className="sr-only" htmlFor="place-search">バス停・暮らしの施設を検索</label><input id="place-search" type="search" placeholder="バス停・暮らしの施設を検索" value={query} onChange={e => changeQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && query) { e.stopPropagation(); clearQuery(); } }} autoComplete="off" />{query && <button className="search-clear" aria-label="検索をクリア" onClick={clearQuery}><MapIcon name="close" /></button>}<button className="panel-toggle icon-button" aria-label={expanded ? '表示設定を閉じる' : '表示設定を開く'} aria-expanded={expanded} aria-controls="map-options" onClick={() => { setExpanded(p => !p); if (!expanded) setResultsOpen(false); }}><MapIcon name={expanded ? 'close' : 'layers'} /></button></div>
     {municipalFailed && <button className="text-button error-text" onClick={retryMunicipal}>岩国市・光市のデータを再読み込み</button>}
     {shoppingError && <button className="text-button error-text" onClick={retryShopping}>施設を再読み込み</button>}
@@ -95,7 +99,7 @@ export default function MapPanel({ stops, facilities, searchEntries, categories,
       <small>{locatedChoice.originLabel}</small>
     </button>}
     {term && !resultsOpen && <button className="search-return" onClick={() => { onReturnSearch(); setResultsOpen(true); document.getElementById('place-search')?.focus(); }}>← 「{term}」の検索結果に戻る</button>}
-    {term && resultsOpen ? <div className="search-results" key={query} aria-label="検索結果"><p className="list-label" role="status">検索結果 {matches.stops.length + matches.facilities.length}件{busy || (!searchEntries && shoppingLoading) ? '（読み込み中）' : ''}</p>
+    {showResults ? <div className="search-results" key={resultQuery} inert={!resultsCurrent} aria-label="検索結果"><p className="list-label" role="status">検索結果 {matches.stops.length + matches.facilities.length}件{busy || (!searchEntries && shoppingLoading) ? '（読み込み中）' : ''}</p>
       {matches.facilities.length > 0 && <section aria-labelledby="facility-results-title"><h3 className="result-group-title" id="facility-results-title">施設（参考記録を含む） <span>{matches.facilities.length}件</span></h3>
         {matches.facilities.slice(0, limits.facilities).map(facilityRow)}
         {matches.facilities.length > limits.facilities && <button className="more-results" onClick={() => { pendingFocus.current = { section: 'facility-results-title', index: limits.facilities }; setLimits(p => ({ ...p, facilities: p.facilities + 12 })); }}>施設をさらに表示（残り{matches.facilities.length - limits.facilities}件）</button>}
