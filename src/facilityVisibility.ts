@@ -8,7 +8,7 @@ export interface WalkFacilities { scope: string; ids: string[] }
 
 export function mapFacilities(features: ShoppingFeature[], categories: ShoppingCategory[], selectedFacility: ShoppingFeature | null, scope: string, walking: WalkFacilities | null): ShoppingFeature[] {
   const ids = new Set(scope && walking?.scope === scope ? walking.ids : []);
-  const visible = distinctVisitCandidates(features.filter(f => isFacilityWalkingCandidate(f) && ids.has(String(f.id)) && categoryOf(f).id !== 'reference' && categories.includes(categoryOf(f).id)), f => f);
+  const visible = ids.size ? distinctVisitCandidates(features.filter(f => ids.has(String(f.id)) && isFacilityWalkingCandidate(f) && categoryOf(f).id !== 'reference' && categories.includes(categoryOf(f).id)), f => f) : [];
   if (selectedFacility && !visible.some(f => String(f.id) === String(selectedFacility.id))) visible.push(selectedFacility);
   return visible;
 }

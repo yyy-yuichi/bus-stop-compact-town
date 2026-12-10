@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import L from 'leaflet';
 import type { BusFeature } from './types';
 import { clusterStops, stopCellSize } from './stopClusters';
+import type { StopCluster } from './stopClusters';
 import { fitContent } from './mapLayout';
 import { choiceAccessibleLabel, choiceHoverLabel, choiceText, groupStopsByExactCoordinate, stopId } from './stopChoiceModel';
 import { CHOICE_HEIGHT, CHOICE_WIDTH, STOP_TARGET, contains, pointRect, spiderLayout, touches } from './stopSpiderLayout';
@@ -34,10 +35,11 @@ export default function StopMarkers({ map, stops, selected }: {
 }) {
   const { session, relatedIds, open, select, layout, close } = useStopSelection();
   const focusId = useRef('');
+  const byId = useMemo(() => new Map(stops.map(stop => [stopId(stop), stop])), [stops]);
+  const clustersByZoom = useMemo(() => new Map<number, StopCluster[]>(), [map, stops]);
   useEffect(() => {
     if (!map) return;
     const group = L.layerGroup().addTo(map);
-    const byId = new Map(stops.map(stop => [stopId(stop), stop]));
     let raf = 0;
     const addMarker = (position: L.LatLngExpression, element: HTMLElement, className: string, label: string,
       action: (keyboard: boolean) => void, width = STOP_TARGET, height = STOP_TARGET, zIndex = 0) => {
@@ -109,12 +111,7 @@ export default function StopMarkers({ map, stops, selected }: {
       group.clearLayers();
       const zoom = map.getZoom(), size = map.getSize();
       const view = { left: 8, top: 8, right: size.x - 8, bottom: size.y - 8 };
-      const blockers = panelRects(map);
       const viewport = map.getBounds().pad(0.2);
-      const points = stops.filter(stop => viewport.contains(coordinate(stop))).map(stop => {
-        const point = map.latLngToContainerPoint(coordinate(stop));
-        return { id: stopId(stop), x: point.x, y: point.y };
-      });
       const exactGroups = (items: DisplayPoint[]) => {
         const pointById = new Map(items.map(point => [point.id, point]));
         const visibleStops = items.map(point => byId.get(point.id)).filter((value): value is BusFeature => !!value);
@@ -126,11 +123,16 @@ export default function StopMarkers({ map, stops, selected }: {
         if (chosen && viewport.contains(coordinate(chosen))) drawStop(chosen);
         if (session?.kind === 'overlap') layout(false);
       } else if (zoom < 14) {
-        const projected = stops.map(stop => {
-          const point = map.project(coordinate(stop), zoom);
-          return { stop, x: point.x, y: point.y };
-        });
-        for (const cluster of clusterStops(projected, stopCellSize(zoom))) {
+        let clusters = clustersByZoom.get(zoom);
+        if (!clusters) {
+          const projected = stops.map(stop => {
+            const point = map.project(coordinate(stop), zoom);
+            return { stop, x: point.x, y: point.y };
+          });
+          clusters = clusterStops(projected, stopCellSize(zoom));
+          clustersByZoom.set(zoom, clusters);
+        }
+        for (const cluster of clusters) {
           const position = map.unproject([cluster.x, cluster.y], zoom);
           if (!viewport.contains(position)) continue;
           if (cluster.stops.length === 1) { drawStop(cluster.stops[0]); continue; }
@@ -143,6 +145,11 @@ export default function StopMarkers({ map, stops, selected }: {
         }
         if (session?.kind === 'overlap') layout(false);
       } else {
+        const blockers = panelRects(map);
+        const points = stops.filter(stop => viewport.contains(coordinate(stop))).map(stop => {
+          const point = map.latLngToContainerPoint(coordinate(stop));
+          return { id: stopId(stop), x: point.x, y: point.y };
+        });
         const ids = new Set(session?.kind === 'overlap' ? session.ids : []);
         const origins = session?.kind === 'overlap' ? session.ids.map(id => byId.get(id))
           .filter((value): value is BusFeature => !!value).map(stop => {
@@ -153,8 +160,8 @@ export default function StopMarkers({ map, stops, selected }: {
         const otherBoxes = otherGroups.map(items => pointRect(center(items)));
         const expanded = origins.length > 1 ? spiderLayout(origins, view, [...blockers, ...otherBoxes]) : null;
         if (session?.kind === 'overlap') layout(!!expanded);
-        const groups = expanded ? otherGroups : exactGroups(points);
-        const labelBlocks = [...blockers, ...groups.map(items => pointRect(center(items)))];
+        const groups = expanded || !ids.size ? otherGroups : exactGroups(points);
+        const labelBlocks = session?.kind === 'related' && !session.listOpen ? [...blockers, ...groups.map(items => pointRect(center(items)))] : [];
         for (const items of groups) {
           if (items.length > 1) drawOverlap(items);
           else {
@@ -202,7 +209,7 @@ export default function StopMarkers({ map, stops, selected }: {
       focusId.current = '';
     };
     const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
-    draw();
+    schedule();
     map.on('moveend zoomend resize', schedule);
     map.on('click dragstart', close);
     const observer = new ResizeObserver(schedule);
@@ -216,6 +223,6 @@ export default function StopMarkers({ map, stops, selected }: {
       map.off('click dragstart', close);
       group.remove();
     };
-  }, [map, stops, selected, session, relatedIds, open, select, layout, close]);
+  }, [map, stops, byId, clustersByZoom, selected, session, relatedIds, open, select, layout, close]);
   return null;
 }

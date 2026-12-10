@@ -28,6 +28,7 @@ import { walkingEndpoint } from './EntranceRouteNotice';
 interface SteepPiece { a: Coordinate; b: Coordinate; grade: number }
 
 const MIN_STEEP_RUN_M = 25;
+const noEntranceRoutes: EntranceRoute[] = [];
 const entranceComparison = import.meta.env.VITE_PRESENTATION_RELEASE !== '1' && import.meta.env.VITE_ENTRANCE_COMPARISON === '1';
 
 function steepRuns(segments: Segment[], budget: number): { pieces: SteepPiece[] } {
@@ -284,6 +285,10 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
     onEntranceRoutes?.(scope, Object.fromEntries(studyResult.candidates.filter(candidate => candidate.entranceRoute).map(candidate => [String(candidate.facility.id), candidate.entranceRoute!])));
   }, [scope, studyResult, onEntranceRoutes]);
   const visibleCandidates = useMemo(() => studyResult.candidates.filter(c => c.meters <= minutes * WALKING_METERS_PER_MINUTE), [studyResult, minutes]);
+  const displayedEntranceRoutes = useMemo(() => {
+    const routes = studyResult.candidates.flatMap(candidate => candidate.entranceRoute ? [candidate.entranceRoute] : []);
+    return routes.length ? routes : noEntranceRoutes;
+  }, [studyResult]);
   const [facilityGroup, setFacilityGroup] = useState<FacilityListFilter>('all');
   useEffect(() => { setFacilityGroup('all'); }, [id]);
   const nearbyFallback = !loading && !catchment && !entranceOnly;
@@ -310,9 +315,7 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
       L.polyline(toLatLng(approach.points), { color: '#075985', weight: 4, interactive: false }).addTo(group);
     }
     let entranceRenderer: L.SVG | undefined;
-    for (const candidate of studyResult.candidates) {
-      if (!candidate.entranceRoute) continue;
-      const route = candidate.entranceRoute;
+    for (const route of displayedEntranceRoutes) {
       const line = entranceRouteWithin(route, minutes * WALKING_METERS_PER_MINUTE);
       if (line.length < 2) continue;
       if (route.endLabel) entranceRenderer ??= L.svg();
@@ -337,11 +340,11 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
     const legend = catchment ? createLegendControl(catchment.budget, minutes, !!approach) : null;
     legend?.addTo(map);
     return () => { group.remove(); entranceRenderer?.remove(); legend?.remove(); };
-  }, [map, catchment, displayed, approach, origin, steepSummary, minutes, studyResult, entranceOnly]);
+  }, [map, catchment, displayed, approach, origin, steepSummary, minutes, displayedEntranceRoutes, entranceOnly]);
 
   useEffect(() => {
     if (!map || !focused || loading) return;
-    const entrancePoints = studyResult.candidates.flatMap(candidate => candidate.entranceRoute ? entranceRouteWithin(candidate.entranceRoute, minutes * WALKING_METERS_PER_MINUTE) : []);
+    const entrancePoints = displayedEntranceRoutes.flatMap(route => entranceRouteWithin(route, minutes * WALKING_METERS_PER_MINUTE));
     const points = [...(displayed?.segments.flatMap(s => [s.a, s.b]) ?? []), ...(approach?.points ?? []), ...entrancePoints]
       .map(([lon, lat]) => L.latLng(lat, lon));
     const bounds = L.latLngBounds([...points, L.latLng(origin[1], origin[0])]);
@@ -349,7 +352,7 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
     focus();
     map.on('resize', focus);
     return () => { map.off('resize', focus); };
-  }, [map, id, displayed, approach, origin, focused, loading, studyResult, minutes]);
+  }, [map, id, displayed, approach, origin, focused, loading, displayedEntranceRoutes, minutes]);
 
   const hasFacilityList = !loading && !catchmentError && !entranceOutside && facilityState === 'ready'
     && visibleCandidates.some(candidate => entranceOnly || matchesFacilityFilter(candidate, facilityGroup));

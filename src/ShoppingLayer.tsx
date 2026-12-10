@@ -17,6 +17,8 @@ export default function ShoppingLayer({ map, features, selected, onSelect }: {
         : L.geoJSON(feature).getBounds();
       return { feature, bounds, center: bounds.getCenter() };
     });
+    const activeEntry = entries.find(entry => String(entry.feature.id) === selected);
+    let frame = 0;
     const draw = () => {
       group.clearLayers();
       const view = map.getBounds().pad(0.15);
@@ -36,9 +38,10 @@ export default function ShoppingLayer({ map, features, selected, onSelect }: {
       }
       const collides = (a: {x:number;y:number;w:number;h:number}) => occupied.some(b=>a.x < b.x+b.w+5 && a.x+a.w+5 > b.x && a.y < b.y+b.h+5 && a.y+a.h+5 > b.y);
       let labelsShown = 0;
-      for (const { feature, bounds, center } of entries) {
-        const active = String(feature.id) === selected;
-        if (!active && !view.intersects(bounds)) continue;
+      const displayed = activeEntry && !visible.includes(activeEntry) ? [...visible, activeEntry] : visible;
+      for (const entry of displayed) {
+        const { feature, center } = entry;
+        const active = entry === activeEntry;
         const category = categoryOf(feature);
         const locationWarning = facilityVisitExclusionLabel(feature) || mapLocationLabel(feature.properties.audit_review?.map_location);
         const markerLabel = `${feature.properties.name}（${category.name}）${locationWarning ? `・${locationWarning}` : ''}`;
@@ -99,12 +102,13 @@ export default function ShoppingLayer({ map, features, selected, onSelect }: {
         }
       }
     };
-    draw();
-    map.on('moveend resize', draw);
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); };
+    schedule();
+    map.on('moveend resize', schedule);
     // Drawer and search height can change without a map movement.
-    const panels = new ResizeObserver(draw);
+    const panels = new ResizeObserver(schedule);
     document.querySelectorAll('.detail-drawer, .map-panel').forEach(panel => panels.observe(panel));
-    return () => { panels.disconnect(); map.off('moveend resize', draw); group.remove(); };
+    return () => { cancelAnimationFrame(frame); panels.disconnect(); map.off('moveend resize', schedule); group.remove(); };
   }, [map, features, selected, onSelect]);
   return null;
 }
