@@ -9,7 +9,7 @@ const presentation=process.env.VITE_PRESENTATION_RELEASE === '1';
 if(presentation && (!walkDataUrl || process.env.VITE_BOARDING_STUDY !== '1' || process.env.VITE_ENTRANCE_STUDY !== '1')) {
  throw Error('Presentation release requires the regular walking data, boarding locations, and entrance routes');
 }
-const generated = new Map((presentation ? await startupAssets(process.cwd()) : []).map(asset => [asset.fileName, asset.content]));
+const generated = new Map((presentation ? startupAssets(process.cwd()) : []).map(asset => [asset.fileName, asset.content]));
 const retained=presentation ? new Set(['index.html', ...presentationFiles(process.cwd(), process.env.VITE_ENTRANCE_STUDY === '1'), ...generated.keys()]) : null;
 const files=fs.readdirSync(root,{recursive:true}).filter(f=>fs.statSync(path.join(root,f)).isFile());
 for(const f of files){

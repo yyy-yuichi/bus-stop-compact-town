@@ -1,9 +1,9 @@
 import type { ShoppingCollection } from './types';
-import { applyReleaseFacilityAdditions, applyReleaseTemporaryClosures } from './facilityReleaseAdditions';
-import { applyFacilityAudit } from './facilityAudit';
-import { applyFacilityContacts } from './facilityContact';
-import { applyFacilityGuidance } from './facilityGuidance';
-import { applyFacilityPresentation } from './facilityPresentation';
+import { applyReleaseFacilityAdditions, applyReleaseTemporaryClosures } from './facilityReleaseAdditions.ts';
+import { applyFacilityAudit } from './facilityAudit.ts';
+import { applyFacilityContacts } from './facilityContact.ts';
+import { applyFacilityGuidance } from './facilityGuidance.ts';
+import { applyFacilityPresentation } from './facilityPresentation.ts';
 
 export const facilitySources = [
   'shopping.geojson', 'civic-facilities.geojson', 'facility-current.json', 'facility-release-additions.json',

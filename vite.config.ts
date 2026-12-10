@@ -45,8 +45,8 @@ function keepConfirmationInStudy() {
 }
 
 // This app has no client-side routes. Relative assets also support a subdirectory.
-export default defineConfig(async ({ command }): Promise<UserConfig> => {
-  const assets = presentation && command === 'build' ? await startupAssets(process.cwd()) : [];
+export default defineConfig(({ command }): UserConfig => {
+  const assets = presentation && command === 'build' ? startupAssets(process.cwd()) : [];
   return {
     base: './',
     publicDir: presentation ? false : 'public',
