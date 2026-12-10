@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ShoppingFeature } from './types';
-import { readStartupData } from './startupData';
+import { readStartupData, readStartupFacilities } from './startupData';
+import { prepareFacilitiesDuringLoad } from './bakedWalking';
 import type { FacilitySearchEntry } from './placeSearch';
 import { facilityDetailKey } from './facilityAssetKeys';
 
@@ -8,8 +9,11 @@ export { SHOPPING_CATEGORIES, categoryOf } from './facilityCatalog';
 export type { ShoppingCategory } from './facilityCatalog';
 
 async function loadFacilities(signal: AbortSignal) {
-  const prepared = await readStartupData<ShoppingFeature[]>('facilities', signal, 'low');
-  if (Array.isArray(prepared) && prepared.length) return prepared;
+  const prepared = await readStartupFacilities<ShoppingFeature>(signal);
+  if (prepared?.length) {
+    await prepareFacilitiesDuringLoad(prepared, signal);
+    return prepared;
+  }
   const { facilitySources, resolveMapFacilities } = await import('./resolveMapFacilities');
   const inputs = await Promise.all(facilitySources.map(async file => {
     const response = await fetch(`${import.meta.env.BASE_URL}data/${file}`, { signal });

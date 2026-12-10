@@ -22,7 +22,9 @@ export function startupAssets(root: string) {
     ...Object.fromEntries(details),
   };
   return Object.entries(records).map(([key, value]) => {
-    const content = gzipSync(JSON.stringify(value), { level: 9 });
+    // Keep the ordinary JSON array format, with a record boundary usable by the streaming reader.
+    const json = key === 'facilities' ? '[\n' + facilities.map(facility => JSON.stringify(facility)).join(',\n') + '\n]\n' : JSON.stringify(value);
+    const content = gzipSync(json, { level: 9 });
     const hash = createHash('sha256').update(content).digest('hex').slice(0, 16);
     return { key, fileName: `data/initial-${key}-${hash}.json.gz`, content };
   });
