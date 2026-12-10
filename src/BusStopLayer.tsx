@@ -12,7 +12,7 @@ import MunicipalStopPanel from './MunicipalStopPanel';
 import MapPanel from './MapPanel';
 import ShoppingLayer from './ShoppingLayer';
 import FacilityDrawer from './FacilityDrawer';
-import { categoryOf, SHOPPING_CATEGORIES, useShoppingData } from './shoppingData';
+import { categoryOf, SHOPPING_CATEGORIES, useFacilityDetail, useFacilitySearchData, useShoppingData } from './shoppingData';
 import type { ShoppingCategory } from './shoppingData';
 import { fitContent, focusContent } from './mapLayout';
 import MapIcon from './MapIcon';
@@ -44,7 +44,7 @@ const PilotWalkingPanel = presentation ? null : lazy(() => import('./WalkingPane
 export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | null; onSelectionChange: (selected: boolean) => void }) {
   const [stops, setStops] = useState<BusFeature[]>([]);
   const [stopsComplete, setStopsComplete] = useState(false);
-  const [facilityRequested, setFacilityRequested] = useState(false);
+  const [requestedFacilityId, setRequestedFacilityId] = useState('');
   const [selected, setSelected] = useState('');
   const [located, setLocated] = useState('');
   const [locateVersion, setLocateVersion] = useState(0);
@@ -63,7 +63,13 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
   const pendingSelection = useRef('');
   const pendingDetail = useRef(false);
   const initialOverview = useRef(true);
-  const shopping = useShoppingData(!presentation || facilityRequested || stops.length > 0 || failed || sharedPlace?.kind === 'facility');
+  const facilityTookFocus = useRef(sharedPlace?.kind === 'facility');
+  const facilitySearch = useFacilitySearchData(presentation);
+  const shopping = useShoppingData(!presentation || !facilitySearch.loading);
+  const facilityById = useMemo(() => new Map(shopping.features.map(feature => [String(feature.id), feature])), [shopping.features]);
+  const pendingFacilityId = requestedFacilityId || (sharedPlace?.kind === 'facility' ? sharedPlace.id : '');
+  const fullFacility = facilityById.get(pendingFacilityId);
+  const quickFacility = useFacilityDetail(pendingFacilityId, presentation && !fullFacility);
   const unreachable = useUnreachableStops();
   const [categories, setCategories] = useState<ShoppingCategory[]>(SHOPPING_CATEGORIES.map(c => c.id));
   const [facilitySelection, setFacilitySelection] = useState<{ feature: ShoppingFeature; roadMinutes?: number } | null>(null);
@@ -76,12 +82,13 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
   useEffect(() => {
     const read = () => {
       const place = readPlaceLink(window.location.hash);
+      facilityTookFocus.current = place?.kind === 'facility';
       setSharedPlace(place);
       setWalkingConditions(place?.kind === 'pilot' ? place.walking ?? DEFAULT_WALKING_CONDITIONS : DEFAULT_WALKING_CONDITIONS);
       setBakedMinutes(place && 'minutes' in place ? place.minutes ?? DEFAULT_BAKED_MINUTES : DEFAULT_BAKED_MINUTES);
       setShareWarning(Boolean(window.location.hash) && !place);
       setLocated(''); setLocateVersion(value => value + 1);
-      setSelected(''); setFacilitySelection(null); setWalkFacilities(null);
+      setSelected(''); setFacilitySelection(null); setWalkFacilities(null); setRequestedFacilityId('');
       pendingSelection.current = '';
       setMode(place?.kind === 'pilot' ? 'pilot' : 'national');
     };
@@ -121,8 +128,10 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
       pendingSelection.current = '';
       const mobileOverview = initialOverview.current && mode === 'national' && (presentation ? !window.location.hash : !sharedPlace)
         && window.matchMedia('(max-width: 1000px)').matches;
-      if (!mobileOverview) fitContent(map, L.latLngBounds(data.features.map(stop => [stop.geometry.coordinates[1], stop.geometry.coordinates[0]])));
-      else if (!presentation) map.setView(MOBILE_COUNTY_VIEW.center, MOBILE_COUNTY_VIEW.zoom, { animate: false });
+      if (!facilityTookFocus.current) {
+        if (!mobileOverview) fitContent(map, L.latLngBounds(data.features.map(stop => [stop.geometry.coordinates[1], stop.geometry.coordinates[0]])));
+        else if (!presentation) map.setView(MOBILE_COUNTY_VIEW.center, MOBILE_COUNTY_VIEW.zoom, { animate: false });
+      }
       initialOverview.current = false;
     };
     const loadNational = async () => {
@@ -189,6 +198,7 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
 
   const selectStop = useCallback((id: string) => {
     setSharedPlace(null); setShareWarning(false);
+    setRequestedFacilityId('');
     setFacilitySelection(null);
     setLocated(id);
     if (!presentation && mode === 'national' && /^(node|way|relation)\//.test(id) && !stops.some(s => s.id === id && s.properties.source_kind === 'boarding-study')) {
@@ -201,23 +211,37 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
   const closeDrawer = useCallback(() => { setSelected(''); setWalkFacilities(null); }, []);
   const closeFacility = useCallback(() => setFacilitySelection(null), []);
   const selectFacility = useCallback((feature: ShoppingFeature, roadMinutes?: number) => {
+    facilityTookFocus.current = true;
     setSharedPlace(null); setShareWarning(false);
+    setRequestedFacilityId('');
     setFacilitySelection({ feature, roadMinutes });
     const category = categoryOf(feature).id;
     if (category !== 'reference') setCategories(previous => previous.includes(category) ? previous : [...previous, category]);
   }, []);
   const selectedStop = stops.find(feature => String(feature.id || feature.properties?.['@id']) === selected);
   const linkedStop = selectedStop || stops.find(feature => String(feature.id || feature.properties?.['@id']) === located);
+  const openFacility = (id: string) => {
+    const feature = facilityById.get(id);
+    if (feature) selectFacility(feature);
+    else {
+      setSharedPlace(null); setShareWarning(false); setRequestedFacilityId(id);
+    }
+  };
 
   useEffect(() => {
-    if (!sharedPlace || !stops.length) return;
-    if (stops[0].properties.source_kind !== (mode === 'pilot' ? 'osm-pilot' : 'national')) return;
-    if (sharedPlace.kind === 'facility') {
-      if (shopping.loading || shopping.error) return;
-      const facility = shopping.features.find(f => String(f.id) === sharedPlace.id);
-      if (facility) selectFacility(facility); else { setShareWarning(true); setSharedPlace(null); }
-      return;
+    if (!pendingFacilityId) return;
+    const feature = fullFacility ?? quickFacility;
+    if (feature) selectFacility(feature);
+    else if (!shopping.loading && !shopping.error) {
+      setShareWarning(true);
+      setRequestedFacilityId('');
+      setSharedPlace(null);
     }
+  }, [pendingFacilityId, fullFacility, quickFacility, shopping.loading, shopping.error, selectFacility]);
+
+  useEffect(() => {
+    if (!sharedPlace || sharedPlace.kind === 'facility' || !stops.length) return;
+    if (stops[0].properties.source_kind !== (mode === 'pilot' ? 'osm-pilot' : 'national')) return;
     if ((sharedPlace.kind === 'pilot') !== (mode === 'pilot')) return;
     if (sharedPlace.kind === 'municipal' && municipalFailed) return;
     const stop = sharedPlace.kind === 'boarding' ? findBoardingStop(stops, sharedPlace.id) : stops.find(f => String(f.id || f.properties['@id']) === sharedPlace.id);
@@ -229,7 +253,7 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
     else if (!stopsComplete) return;
     else setShareWarning(true);
     setSharedPlace(null);
-  }, [sharedPlace, stops, stopsComplete, mode, shopping.features, shopping.loading, shopping.error, selectFacility, selectStop, municipalFailed]);
+  }, [sharedPlace, stops, stopsComplete, mode, selectStop, municipalFailed]);
 
   useEffect(() => {
     if (sharedPlace || shareWarning || !stops.length || stops[0].properties.source_kind !== (mode === 'pilot' ? 'osm-pilot' : 'national')) return;
@@ -261,6 +285,7 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
 
   const locateStop = useCallback((id: string) => {
     setSharedPlace(null); setShareWarning(false);
+    setRequestedFacilityId('');
     setSelected(''); setFacilitySelection(null); setWalkFacilities(null);
     setLocated(id); setLocateVersion(value => value + 1);
     if (!presentation && mode === 'national' && /^(node|way|relation)\//.test(id)
@@ -280,8 +305,10 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
   }, [map, stops, located, locateVersion, selected, selectedFacility]);
 
   const reset = () => {
+    facilityTookFocus.current = false;
     setLocated(''); setLocateVersion(value => value + 1);
     setSharedPlace(null); setShareWarning(false);
+    setRequestedFacilityId('');
     setWalkFacilities(null);
     setSelected('');
     setFacilitySelection(null);
@@ -293,6 +320,7 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
     if (presentation) return;
     setLocated(''); setLocateVersion(value => value + 1);
     setSharedPlace(null); setShareWarning(false); setFacilitySelection(null); setSelected('');
+    setRequestedFacilityId('');
     setWalkFacilities(null);
     pendingSelection.current = '';
     setMode(mode === 'national' ? 'pilot' : 'national');
@@ -300,18 +328,20 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
   const returnToSearch = () => {
     setLocated(''); setLocateVersion(value => value + 1);
     setSelected(''); setFacilitySelection(null); setWalkFacilities(null);
+    setRequestedFacilityId('');
   };
   const originGuide = selectedStop && <BoardingGuidePanel stop={selectedStop} map={map}
     active={!selectedFacility && !selectedStop.properties.boarding_walk} />;
   return <StopSelectionProvider map={map} stops={stops} selected={selected} onSelect={selectStop}
     active={!selectedFacility} browseKey={locateVersion}>
       <StopMarkers map={map} stops={stops} selected={selected} onSelect={selectStop} />
-      <MapPanel selection={String(selectedFacility?.id || selected || located)} stops={stops} facilities={shopping.features} categories={categories} onCategories={values => { setCategories(values); if (selectedFacility && !values.includes(categoryOf(selectedFacility).id)) closeFacility(); }} onStop={locateStop} locatedStop={!selectedStop && !selectedFacility ? linkedStop : undefined} onOpenStop={selectStop} onFacility={selectFacility} mode={mode} busy={!stopsComplete && !failed} onSearchFocus={() => setFacilityRequested(true)} shoppingError={shopping.error} shoppingLoading={shopping.loading} retryShopping={shopping.retry} onMode={changeMode} onReturnSearch={returnToSearch} municipalFailed={municipalFailed} retryMunicipal={() => setAttempt(n => n + 1)} />
+      <MapPanel selection={String(selectedFacility?.id || selected || located)} stops={stops} facilities={shopping.features} searchEntries={facilitySearch.entries} categories={categories} onCategories={values => { setCategories(values); if (selectedFacility && !values.includes(categoryOf(selectedFacility).id)) closeFacility(); }} onStop={locateStop} locatedStop={!selectedStop && !selectedFacility ? linkedStop : undefined} onOpenStop={selectStop} onFacility={openFacility} mode={mode} busy={!stopsComplete && !failed} onQueryChange={() => setRequestedFacilityId('')} shoppingError={shopping.error} shoppingLoading={shopping.loading} retryShopping={shopping.retry} onMode={changeMode} onReturnSearch={returnToSearch} municipalFailed={municipalFailed} retryMunicipal={() => setAttempt(n => n + 1)} />
       <ShoppingLayer map={map} features={shownFacilities} selected={String(selectedFacility?.id || '')} onSelect={selectFacility} />
       <button className="reset icon-button" onClick={reset} aria-label={presentation || mode === 'national' ? '山口県のバス停全体を表示' : '徒歩圏試作の7地点全体を表示'} title="全体を表示"><MapIcon name="reset" /></button>
       {failed && <button className="data-error" onClick={() => setAttempt(n => n + 1)}>バス停を読み込めませんでした。再読み込み</button>}
       {boardingFailed && <button className="data-error" onClick={() => setAttempt(n => n + 1)}>乗り場の方面を読み込めませんでした。再読み込み</button>}
       {shareWarning && <div className="link-notice" role="status"><p>このリンク先は現在の地図で表示できません。地図の検索欄で場所を探せます。</p><button className="icon-button" aria-label="リンクの案内を閉じる" onClick={() => setShareWarning(false)}><MapIcon name="close" /></button></div>}
+      {pendingFacilityId && !shopping.error && !selectedFacility && <div className="link-notice" role="status"><p>施設の詳細を読み込み中…</p></div>}
       {selectedStop && <BusStopDrawer stop={selectedStop} onClose={closeDrawer} hidden={!!selectedFacility} onNational={changeMode} walkingConditions={walkingConditions} bakedMinutes={bakedMinutes}>
         {entranceComparison && mode === 'national' && <label className="block text-sm mb-3">徒歩圏の時間
           <select className="block min-h-11 w-full rounded border px-2 mt-1" value={bakedMinutes} onChange={event => setBakedMinutes(Number(event.target.value) as BakedWalkingMinutes)}>

@@ -3,14 +3,23 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { resolveMapFacilities, facilitySources } from '../src/resolveMapFacilities.ts';
+import { facilitySearchIndex } from '../src/placeSearch.ts';
+import { detailShardCount, facilityDetailKey } from '../src/facilityAssetKeys.ts';
+import type { ShoppingFeature } from '../src/types.ts';
 
 export function startupAssets(root: string) {
   const read = (file: string) => JSON.parse(readFileSync(join(root, 'public/data', file), 'utf8'));
+  const facilities = resolveMapFacilities(facilitySources.map(read));
+  const details = new Map<string, ShoppingFeature[]>();
+  for (let i = 0; i < detailShardCount; i++) details.set(`facility-detail-${i}`, []);
+  for (const facility of facilities) details.get(facilityDetailKey(String(facility.id)))!.push(facility);
   const records = {
     national: read('review-national.geojson'),
     municipal: [read('review-stops.geojson'), read('review-routes.json')],
     boarding: JSON.parse(readFileSync(join(root, 'src/data/boarding-guide-study.json'), 'utf8')),
-    facilities: resolveMapFacilities(facilitySources.map(read)),
+    facilities,
+    'facility-search': facilitySearchIndex(facilities),
+    ...Object.fromEntries(details),
   };
   return Object.entries(records).map(([key, value]) => {
     const content = gzipSync(JSON.stringify(value), { level: 9 });

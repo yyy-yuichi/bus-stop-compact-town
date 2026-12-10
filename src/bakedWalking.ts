@@ -138,15 +138,16 @@ function boundsOf(points: Coordinate[]): Bounds {
   for (const [x, y] of points) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
   return b;
 }
-function nearbyBounds(a: Bounds, b: Bounds, latitude: number): boolean {
-  const dy = FACILITY_ROAD_GAP_M / 110000;
-  const dx = dy / Math.max(0.01, Math.cos(latitude * Math.PI / 180));
+function nearbyBounds(a: Bounds, b: Bounds, dx: number, dy: number): boolean {
   return a[0] <= b[2] + dx && a[2] >= b[0] - dx && a[1] <= b[3] + dy && a[3] >= b[1] - dy;
 }
 
 /** Prepare once; retain source IDs and exclude reference records. */
+const preparedCollections = new WeakMap<ShoppingFeature[], PreparedFacility[]>();
 export function prepareFacilities(facilities: ShoppingFeature[]): PreparedFacility[] {
-  return facilities.flatMap(facility => {
+  const cached = preparedCollections.get(facilities);
+  if (cached) return cached;
+  const result = facilities.flatMap(facility => {
     const group = categoryOf(facility).group;
     if (!group || !facilityAvailable(facility)) return [];
     const point = facility.geometry.type === 'Point' ? facility.geometry.coordinates as Coordinate : undefined;
@@ -155,6 +156,8 @@ export function prepareFacilities(facilities: ShoppingFeature[]): PreparedFacili
     if (!points.length || points.some(p => p.length < 2 || !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) return [];
     return [{ facility, group, bounds: boundsOf(points), point, polygons }];
   });
+  preparedCollections.set(facilities, result);
+  return result;
 }
 
 export const NEARBY_FACILITIES_RADIUS_M = 1000;
@@ -233,13 +236,14 @@ export function bakedFacilityCandidates(catchment: Catchment, facilities: Prepar
   if (!catchment.segments.length) return [];
   const extent = boundsOf(catchment.segments.flatMap(s => [s.a, s.b]));
   const segments = catchment.segments.map(segment => ({ segment, bounds: boundsOf([segment.a, segment.b]) }));
+  const dy = FACILITY_ROAD_GAP_M / 110000;
+  const dx = dy / Math.max(0.01, Math.cos(catchment.origin[1] * Math.PI / 180));
   const candidates: BakedFacilityCandidate[] = [];
   for (const prepared of facilities) {
-    if (!isFacilityWalkingCandidate(prepared.facility)) continue;
-    if (!nearbyBounds(extent, prepared.bounds, catchment.origin[1])) continue;
+    if (!nearbyBounds(extent, prepared.bounds, dx, dy) || !isFacilityWalkingCandidate(prepared.facility)) continue;
     let best: BakedFacilityCandidate | null = null;
     for (const { segment, bounds } of segments) {
-      if (!nearbyBounds(bounds, prepared.bounds, catchment.origin[1])) continue;
+      if (!nearbyBounds(bounds, prepared.bounds, dx, dy)) continue;
       const reach = nearFacility(segment, prepared);
       if (!reach || reach.gap > FACILITY_ROAD_GAP_M + 1e-6 || reach.meters > catchment.budget) continue;
       if (!best || reach.meters < best.meters - 1e-6 || (Math.abs(reach.meters - best.meters) <= 1e-6 && reach.gap < best.gap)) {
