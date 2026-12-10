@@ -25,6 +25,7 @@ interface Props {
   mode: 'national' | 'pilot';
   onMode: () => void;
   busy: boolean;
+  onSearchFocus?: () => void;
   shoppingError: boolean;
   shoppingLoading: boolean;
   retryShopping: () => void;
@@ -33,7 +34,7 @@ interface Props {
   municipalFailed: boolean;
   retryMunicipal: () => void;
 }
-export default function MapPanel({ stops, facilities, categories, onCategories, onStop, locatedStop, onOpenStop, onFacility, mode, onMode, busy, shoppingError, shoppingLoading, retryShopping, selection, onReturnSearch, municipalFailed, retryMunicipal }: Props) {
+export default function MapPanel({ stops, facilities, categories, onCategories, onStop, locatedStop, onOpenStop, onFacility, mode, onMode, busy, onSearchFocus, shoppingError, shoppingLoading, retryShopping, selection, onReturnSearch, municipalFailed, retryMunicipal }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState('');
   const [resultsOpen, setResultsOpen] = useState(true);
@@ -77,7 +78,7 @@ export default function MapPanel({ stops, facilities, categories, onCategories, 
     </button>;
   };
   return <aside className={`map-panel${expanded ? ' is-expanded' : ''}${term && resultsOpen ? ' is-searching' : ''}`} aria-label="地図の検索と表示設定">
-    <div className="search-field"><MapIcon name="search" /><label className="sr-only" htmlFor="place-search">バス停・暮らしの施設を検索</label><input id="place-search" type="search" placeholder="バス停・暮らしの施設を検索" value={query} onChange={e => changeQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && query) { e.stopPropagation(); clearQuery(); } }} autoComplete="off" />{query && <button className="search-clear" aria-label="検索をクリア" onClick={clearQuery}><MapIcon name="close" /></button>}<button className="panel-toggle icon-button" aria-label={expanded ? '表示設定を閉じる' : '表示設定を開く'} aria-expanded={expanded} aria-controls="map-options" onClick={() => { setExpanded(p => !p); if (!expanded) setResultsOpen(false); }}><MapIcon name={expanded ? 'close' : 'layers'} /></button></div>
+    <div className="search-field"><MapIcon name="search" /><label className="sr-only" htmlFor="place-search">バス停・暮らしの施設を検索</label><input id="place-search" type="search" placeholder="バス停・暮らしの施設を検索" value={query} onFocus={onSearchFocus} onChange={e => changeQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && query) { e.stopPropagation(); clearQuery(); } }} autoComplete="off" />{query && <button className="search-clear" aria-label="検索をクリア" onClick={clearQuery}><MapIcon name="close" /></button>}<button className="panel-toggle icon-button" aria-label={expanded ? '表示設定を閉じる' : '表示設定を開く'} aria-expanded={expanded} aria-controls="map-options" onClick={() => { setExpanded(p => !p); if (!expanded) setResultsOpen(false); }}><MapIcon name={expanded ? 'close' : 'layers'} /></button></div>
     {municipalFailed && <button className="text-button error-text" onClick={retryMunicipal}>岩国市・光市のデータを再読み込み</button>}
     {shoppingError && <button className="text-button error-text" onClick={retryShopping}>施設を再読み込み</button>}
     {term && !resultsOpen && locatedChoice && <button ref={openStopButton} type="button" className="located-stop-action" onClick={() => onOpenStop(locatedChoice.id)}>
@@ -105,7 +106,7 @@ export default function MapPanel({ stops, facilities, categories, onCategories, 
           {shoppingError ? null : shoppingLoading ? <p className="helper-text" role="status">施設を読み込み中…</p> : <button className="list-toggle" aria-expanded={listOpen} onClick={() => setListOpen(p => !p)}>施設一覧 <span>{visible.length}件 <span aria-hidden="true">{listOpen ? '−' : '+'}</span></span></button>}
           {listOpen && <div className="facility-list">{visible.slice(0, listLimit).map(facilityRow)}{visible.length > listLimit && <button className="more-results" onClick={() => { pendingFocus.current = { section: 'facility-list-title', index: listLimit }; setListLimit(n => n + 24); }}>一覧をさらに表示（残り{visible.length - listLimit}件）</button>}{!visible.length && <p className="helper-text">表示する種類を選んでください。</p>}</div>}
         </section>
-        <div className="panel-source">{busy ? <p role="status">バス停を読み込み中…</p> : presentation || mode === 'national' ? <p><span className="bus-dot" aria-hidden="true" /> 国の代表点 {stops.filter(s => s.properties.source_kind === 'national').length.toLocaleString('ja-JP')}件<br /><span className="bus-dot municipal-dot" aria-hidden="true" /> {municipalFailed ? '市の登録点は読み込み待ち' : `市の登録点 ${stops.filter(s => s.properties.source_kind === 'municipal').length}件`}{stops.some(s => s.properties.source_kind === 'boarding-study') && <><br />個別の乗り場 {stops.filter(s => s.properties.source_kind === 'boarding-study').length}件</>}</p> : <p>徒歩圏の試作 · OSMの7地点</p>}</div>
+        <div className="panel-source">{busy ? <p role="status">{stops.length ? "国の代表点を表示中。市の登録点・乗り場を読み込み中…" : "バス停を読み込み中…"}</p> : presentation || mode === 'national' ? <p><span className="bus-dot" aria-hidden="true" /> 国の代表点 {stops.filter(s => s.properties.source_kind === 'national').length.toLocaleString('ja-JP')}件<br /><span className="bus-dot municipal-dot" aria-hidden="true" /> {municipalFailed ? '市の登録点は読み込み待ち' : `市の登録点 ${stops.filter(s => s.properties.source_kind === 'municipal').length}件`}{stops.some(s => s.properties.source_kind === 'boarding-study') && <><br />個別の乗り場 {stops.filter(s => s.properties.source_kind === 'boarding-study').length}件</>}</p> : <p>徒歩圏の試作 · OSMの7地点</p>}</div>
         {!presentation && <>
           <button className="panel-about" onClick={() => { setExpanded(false); changeQuery(''); onMode(); }}>{mode === 'national' ? 'おのだ周辺の徒歩圏試作' : '県全体のバス停に戻る'}<MapIcon name="arrow" /></button>
           <a className="panel-about" href={`${import.meta.env.BASE_URL}route-living.html`}>光市のバスで午前の買い物を試す <span aria-hidden="true">↗</span></a>

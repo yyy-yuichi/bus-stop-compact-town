@@ -2,13 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { presentationFiles } from './presentation-files.mts';
+import { startupAssets } from './startup-assets.mts';
 const root=process.argv[2] || 'dist';
 const walkDataUrl=process.env.VITE_WALK_DATA_URL;
 const presentation=process.env.VITE_PRESENTATION_RELEASE === '1';
-const retained=presentation ? new Set(['index.html', ...presentationFiles(process.cwd(), process.env.VITE_ENTRANCE_STUDY === '1')]) : null;
 if(presentation && (!walkDataUrl || process.env.VITE_BOARDING_STUDY !== '1' || process.env.VITE_ENTRANCE_STUDY !== '1')) {
  throw Error('Presentation release requires the regular walking data, boarding locations, and entrance routes');
 }
+const generated = new Map((presentation ? await startupAssets(process.cwd()) : []).map(asset => [asset.fileName, asset.content]));
+const retained=presentation ? new Set(['index.html', ...presentationFiles(process.cwd(), process.env.VITE_ENTRANCE_STUDY === '1'), ...generated.keys()]) : null;
 const files=fs.readdirSync(root,{recursive:true}).filter(f=>fs.statSync(path.join(root,f)).isFile());
 for(const f of files){
  const normalized=f.split(path.sep).join('/');
@@ -41,7 +43,7 @@ if(!presentation) for(const file of ['index.html','about.html','third-party-noti
 if(presentation) for(const file of retained) {
  const target=path.join(root,file);
  if(!fs.existsSync(target)) throw Error(`Missing presentation file: ${file}`);
- if(file !== 'index.html' && !fs.readFileSync(target).equals(fs.readFileSync(path.join('public',file)))) throw Error(`Stale presentation file: ${file}`);
+ if(file !== 'index.html' && !fs.readFileSync(target).equals(generated.get(file) ?? fs.readFileSync(path.join('public',file)))) throw Error(`Stale presentation file: ${file}`);
 }
 const guidancePath='data/facility-guidance.json';
 if(!files.includes(guidancePath)&&!files.includes(guidancePath.replaceAll('/','\\')))throw Error('Missing facility guidance');
@@ -61,6 +63,7 @@ if(presentation) {
  const about=fs.readFileSync(path.join(root,'about.html'),'utf8');
  const forbidden=/walking-onoda\.json|route-living\.html|review\.html|boarding-location-confirmation\.pdf|乗り場表示の試作|おのだ周辺の徒歩圏試作/u;
  if([html,about,...basemapScripts].some(source=>forbidden.test(source))) throw Error('Prototype link or wording in presentation build');
+ if([...generated.keys()].some(file=>!basemapScripts.some(source=>source.includes(file)))) throw Error('Startup data is not linked by the app');
  for(const [,href] of about.matchAll(/href="((?:data\/|third-party-notices\.txt)[^"#]*)"/g)) {
   if(!retained.has(href)) throw Error(`An attribution link is missing from the presentation release: ${href}`);
  }

@@ -1,11 +1,13 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import type { BusCollection, BusFeature, ShoppingFeature } from './types';
-import { INITIAL_VIEW } from './mapConfig';
+import { INITIAL_VIEW, MOBILE_COUNTY_VIEW } from './mapConfig';
 import BusStopDrawer from './BusStopDrawer';
 import BakedWalkingPanel, { useUnreachableStops } from './BakedWalkingPanel';
 import type { Coordinate } from './walking';
 import { nationalCatalog, nationalCatchmentId, municipalCatalog, pilotCatalog } from './stopCatalog';
+import type { MunicipalCollection, MunicipalRoute } from './stopCatalog';
+import { readStartupData } from './startupData';
 import MunicipalStopPanel from './MunicipalStopPanel';
 import MapPanel from './MapPanel';
 import ShoppingLayer from './ShoppingLayer';
@@ -41,6 +43,8 @@ const PilotWalkingPanel = presentation ? null : lazy(() => import('./WalkingPane
 
 export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | null; onSelectionChange: (selected: boolean) => void }) {
   const [stops, setStops] = useState<BusFeature[]>([]);
+  const [stopsComplete, setStopsComplete] = useState(false);
+  const [facilityRequested, setFacilityRequested] = useState(false);
   const [selected, setSelected] = useState('');
   const [located, setLocated] = useState('');
   const [locateVersion, setLocateVersion] = useState(0);
@@ -59,7 +63,7 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
   const pendingSelection = useRef('');
   const pendingDetail = useRef(false);
   const initialOverview = useRef(true);
-  const shopping = useShoppingData();
+  const shopping = useShoppingData(!presentation || facilityRequested || stops.length > 0 || failed || sharedPlace?.kind === 'facility');
   const unreachable = useUnreachableStops();
   const [categories, setCategories] = useState<ShoppingCategory[]>(SHOPPING_CATEGORIES.map(c => c.id));
   const [facilitySelection, setFacilitySelection] = useState<{ feature: ShoppingFeature; roadMinutes?: number } | null>(null);
@@ -92,50 +96,91 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
     setMunicipalFailed(false);
     setBoardingFailed(false);
     setStops([]);
+    setStopsComplete(false);
     setSelected('');
     setLocated('');
     const get = async (name: string) => {
       const response = await fetch(`${import.meta.env.BASE_URL}data/${name}`, { signal: abort.signal });
       if (!response.ok) throw Error('Data unavailable'); return response.json();
     };
-    const request: Promise<BusCollection> = presentation || mode === 'national'
-      ? Promise.all([
-          get('review-national.geojson').then(nationalCatalog),
-          Promise.all([get('review-stops.geojson'), get('review-routes.json')])
-            .then(([data, routes]) => municipalCatalog(data, routes))
-            .catch(error => { if (error.name !== 'AbortError' && !abort.signal.aborted) setMunicipalFailed(true); return []; }),
-        ]).then(([data, municipal]) => ({ ...data, features: [...data.features, ...municipal] }))
-      : Promise.all([get('bus_stop.geojson'), get('walking-onoda.json')]).then(([data, graph]) => pilotCatalog(data, graph.pilot_stops.map((s: { id: string }) => s.id)));
-    const annotated = boardingStudy && mode === 'national' ? request.then(async data => {
+    let firstCatalog = true;
+    const publish = (data: BusCollection) => {
+      if (abort.signal.aborted) return;
+      if (data.type !== 'FeatureCollection' || !Array.isArray(data.features) || !data.features.length || data.features.some(f =>
+        f.geometry?.type !== 'Point' || !Array.isArray(f.geometry.coordinates) || f.geometry.coordinates.length !== 2 ||
+        !f.geometry.coordinates.every(Number.isFinite) || Math.abs(f.geometry.coordinates[0]) > 180 || Math.abs(f.geometry.coordinates[1]) > 90
+      )) throw new Error('Invalid GeoJSON');
+      setStops(data.features);
+      // Later sources fill in the map without replacing the user's view or selection.
+      if (!firstCatalog) return;
+      firstCatalog = false;
+      const pendingId = pendingSelection.current;
+      setLocated(pendingId);
+      setSelected(pendingDetail.current ? pendingId : '');
+      pendingDetail.current = false;
+      pendingSelection.current = '';
+      const mobileOverview = initialOverview.current && mode === 'national' && (presentation ? !window.location.hash : !sharedPlace)
+        && window.matchMedia('(max-width: 1000px)').matches;
+      if (!mobileOverview) fitContent(map, L.latLngBounds(data.features.map(stop => [stop.geometry.coordinates[1], stop.geometry.coordinates[0]])));
+      else if (!presentation) map.setView(MOBILE_COUNTY_VIEW.center, MOBILE_COUNTY_VIEW.zoom, { animate: false });
+      initialOverview.current = false;
+    };
+    const loadNational = async () => {
+      const cached = await readStartupData<BusCollection>('national', abort.signal);
+      if (cached) {
+        try { return nationalCatalog(cached); } catch { /* Use the original catalog. */ }
+      }
+      return nationalCatalog(await get('review-national.geojson'));
+    };
+    const loadMunicipal = async () => {
+      const cached = await readStartupData<[MunicipalCollection, MunicipalRoute[]]>('municipal', abort.signal);
+      if (cached) {
+        try { return municipalCatalog(...cached); } catch { /* Use the original catalogs. */ }
+      }
+      const [data, routes] = await Promise.all([get('review-stops.geojson'), get('review-routes.json')]);
+      return municipalCatalog(data, routes);
+    };
+    const loadBoarding = async () => {
       try {
-        const features = attachBoardingGuides(data.features, (await import('./data/boarding-guide-study.json')).default as BoardingStudy);
-        const { attachStudyWalks } = await import('./boardingWalkingStudy');
-        const reviews = (await import('./data/boarding-location-review.json')).default;
-        const reviewed = attachLocationReviews(attachStudyWalks(features), reviews as { version: number; points: BusFeature[] });
+        const [guide, walking, review] = await Promise.all([
+          readStartupData<BoardingStudy>('boarding', abort.signal).then(data => data ?? import('./data/boarding-guide-study.json').then(module => module.default as BoardingStudy)),
+          import('./boardingWalkingStudy'), import('./data/boarding-location-review.json'),
+        ]);
+        return { guide, walking, review: review.default as { version: number; points: BusFeature[] } };
+      } catch {
+        if (!abort.signal.aborted) setBoardingFailed(true);
+        return null;
+      }
+    };
+    const load = async (): Promise<BusCollection> => {
+      if (!presentation && mode === 'pilot') {
+        const [data, graph] = await Promise.all([get('bus_stop.geojson'), get('walking-onoda.json')]);
+        return pilotCatalog(data, graph.pilot_stops.map((s: { id: string }) => s.id));
+      }
+      const municipalPromise = loadMunicipal().catch(() => {
+        if (!abort.signal.aborted) setMunicipalFailed(true);
+        return [];
+      });
+      const national = await loadNational();
+      if (presentation) publish(national);
+      if (abort.signal.aborted) return national;
+      const [municipal, boarding] = await Promise.all([municipalPromise, boardingStudy ? loadBoarding() : null]);
+      const data = { ...national, features: [...national.features, ...municipal] };
+      if (!boarding || abort.signal.aborted) return data;
+      try {
+        const features = attachBoardingGuides(data.features, boarding.guide);
+        const reviewed = attachLocationReviews(boarding.walking.attachStudyWalks(features), boarding.review);
         const withPriorPlatforms = addKudamatsuPlatform(addShunanPlatforms(reviewed));
         const withRecentPlatforms = addHikariPlatforms(addYanaiPlatforms(withPriorPlatforms));
         return { ...data, features: addDailyEntrancePlatforms(addPrefectureHallPlatforms(addHagiPlatforms(withRecentPlatforms))) };
       }
       catch (error) { if (!abort.signal.aborted) setBoardingFailed(true); return data; }
-    }) : request;
-    annotated
+    };
+    load()
       .then(data => {
         if (abort.signal.aborted) return;
-        if (data.type !== 'FeatureCollection' || !Array.isArray(data.features) || !data.features.length || data.features.some(f =>
-          f.geometry?.type !== 'Point' || !Array.isArray(f.geometry.coordinates) || f.geometry.coordinates.length !== 2 ||
-          !f.geometry.coordinates.every(Number.isFinite) || Math.abs(f.geometry.coordinates[0]) > 180 || Math.abs(f.geometry.coordinates[1]) > 90
-        )) throw new Error('Invalid GeoJSON');
-        setStops(data.features);
-        const pendingId = pendingSelection.current;
-        setLocated(pendingId);
-        setSelected(pendingDetail.current ? pendingId : '');
-        pendingDetail.current = false;
-        pendingSelection.current = '';
-        fitContent(map, L.latLngBounds(data.features.map(stop => [stop.geometry.coordinates[1], stop.geometry.coordinates[0]])));
-        if (initialOverview.current && mode === 'national' && !sharedPlace && window.matchMedia('(max-width: 1000px)').matches) {
-          map.setView([34.22, 131.55], 9.5, { animate: false });
-        }
-        initialOverview.current = false;
+        publish(data);
+        setStopsComplete(true);
       }).catch(error => { if (error.name !== 'AbortError' && !abort.signal.aborted) setFailed(true); });
     return () => {
       abort.abort();
@@ -181,9 +226,10 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
       selectStop(String(stop.id || stop.properties['@id']));
       setWalkFacilities(null);
     }
+    else if (!stopsComplete) return;
     else setShareWarning(true);
     setSharedPlace(null);
-  }, [sharedPlace, stops, mode, shopping.features, shopping.loading, shopping.error, selectFacility, selectStop, municipalFailed]);
+  }, [sharedPlace, stops, stopsComplete, mode, shopping.features, shopping.loading, shopping.error, selectFacility, selectStop, municipalFailed]);
 
   useEffect(() => {
     if (sharedPlace || shareWarning || !stops.length || stops[0].properties.source_kind !== (mode === 'pilot' ? 'osm-pilot' : 'national')) return;
@@ -260,7 +306,7 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
   return <StopSelectionProvider map={map} stops={stops} selected={selected} onSelect={selectStop}
     active={!selectedFacility} browseKey={locateVersion}>
       <StopMarkers map={map} stops={stops} selected={selected} onSelect={selectStop} />
-      <MapPanel selection={String(selectedFacility?.id || selected || located)} stops={stops} facilities={shopping.features} categories={categories} onCategories={values => { setCategories(values); if (selectedFacility && !values.includes(categoryOf(selectedFacility).id)) closeFacility(); }} onStop={locateStop} locatedStop={!selectedStop && !selectedFacility ? linkedStop : undefined} onOpenStop={selectStop} onFacility={selectFacility} mode={mode} busy={!stops.length && !failed} shoppingError={shopping.error} shoppingLoading={shopping.loading} retryShopping={shopping.retry} onMode={changeMode} onReturnSearch={returnToSearch} municipalFailed={municipalFailed} retryMunicipal={() => setAttempt(n => n + 1)} />
+      <MapPanel selection={String(selectedFacility?.id || selected || located)} stops={stops} facilities={shopping.features} categories={categories} onCategories={values => { setCategories(values); if (selectedFacility && !values.includes(categoryOf(selectedFacility).id)) closeFacility(); }} onStop={locateStop} locatedStop={!selectedStop && !selectedFacility ? linkedStop : undefined} onOpenStop={selectStop} onFacility={selectFacility} mode={mode} busy={!stopsComplete && !failed} onSearchFocus={() => setFacilityRequested(true)} shoppingError={shopping.error} shoppingLoading={shopping.loading} retryShopping={shopping.retry} onMode={changeMode} onReturnSearch={returnToSearch} municipalFailed={municipalFailed} retryMunicipal={() => setAttempt(n => n + 1)} />
       <ShoppingLayer map={map} features={shownFacilities} selected={String(selectedFacility?.id || '')} onSelect={selectFacility} />
       <button className="reset icon-button" onClick={reset} aria-label={presentation || mode === 'national' ? '山口県のバス停全体を表示' : '徒歩圏試作の7地点全体を表示'} title="全体を表示"><MapIcon name="reset" /></button>
       {failed && <button className="data-error" onClick={() => setAttempt(n => n + 1)}>バス停を読み込めませんでした。再読み込み</button>}
