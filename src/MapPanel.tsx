@@ -41,11 +41,9 @@ export default function MapPanel({ stops, facilities, searchEntries, categories,
   const [listOpen, setListOpen] = useState(false);
   const [listLimit, setListLimit] = useState(24);
   const [limits, setLimits] = useState({ facilities: 12, stops: 12 });
-  const resultPanel = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<{ section: string; index: number } | null>(null);
   const openStopButton = useRef<HTMLButtonElement>(null);
   const focusOpenStop = useRef(false);
-  useEffect(() => { if (resultPanel.current) resultPanel.current.scrollTop = 0; }, [query]);
   useEffect(() => {
     if (!pendingFocus.current) return;
     const { section, index } = pendingFocus.current;
@@ -97,7 +95,7 @@ export default function MapPanel({ stops, facilities, searchEntries, categories,
       <small>{locatedChoice.originLabel}</small>
     </button>}
     {term && !resultsOpen && <button className="search-return" onClick={() => { onReturnSearch(); setResultsOpen(true); document.getElementById('place-search')?.focus(); }}>← 「{term}」の検索結果に戻る</button>}
-    {term && resultsOpen ? <div className="search-results" ref={resultPanel} aria-label="検索結果"><p className="list-label" role="status">検索結果 {matches.stops.length + matches.facilities.length}件{busy || (!searchEntries && shoppingLoading) ? '（読み込み中）' : ''}</p>
+    {term && resultsOpen ? <div className="search-results" key={query} aria-label="検索結果"><p className="list-label" role="status">検索結果 {matches.stops.length + matches.facilities.length}件{busy || (!searchEntries && shoppingLoading) ? '（読み込み中）' : ''}</p>
       {matches.facilities.length > 0 && <section aria-labelledby="facility-results-title"><h3 className="result-group-title" id="facility-results-title">施設（参考記録を含む） <span>{matches.facilities.length}件</span></h3>
         {matches.facilities.slice(0, limits.facilities).map(facilityRow)}
         {matches.facilities.length > limits.facilities && <button className="more-results" onClick={() => { pendingFocus.current = { section: 'facility-results-title', index: limits.facilities }; setLimits(p => ({ ...p, facilities: p.facilities + 12 })); }}>施設をさらに表示（残り{matches.facilities.length - limits.facilities}件）</button>}

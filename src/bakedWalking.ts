@@ -5,6 +5,7 @@ import { categoryOf } from './facilityCatalog.ts';
 import { facilityAvailable } from './facilityFreshness.ts';
 import { isFacilityWalkingCandidate } from './facilityMapLocation.ts';
 import type { FacilityGroup } from './facilityCatalog.ts';
+import { yieldToBrowser } from './yieldToBrowser.ts';
 export type { FacilityGroup } from './facilityCatalog.ts';
 export type Coordinate = [number, number];
 type PointLike = { readonly 0: number; readonly 1: number };
@@ -144,20 +145,40 @@ function nearbyBounds(a: Bounds, b: Bounds, dx: number, dy: number): boolean {
 
 /** Prepare once; retain source IDs and exclude reference records. */
 const preparedCollections = new WeakMap<ShoppingFeature[], PreparedFacility[]>();
+function prepareFacility(facility: ShoppingFeature): PreparedFacility | null {
+  const group = categoryOf(facility).group;
+  if (!group || !facilityAvailable(facility)) return null;
+  const point = facility.geometry.type === 'Point' ? facility.geometry.coordinates as Coordinate : undefined;
+  const polygons = facility.geometry.type === 'MultiPolygon' ? facility.geometry.coordinates as Coordinate[][][] : [];
+  const points = point ? [point] : polygons.flat(2);
+  if (!points.length || points.some(p => p.length < 2 || !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) return null;
+  return { facility, group, bounds: boundsOf(points), point, polygons };
+}
+
 export function prepareFacilities(facilities: ShoppingFeature[]): PreparedFacility[] {
   const cached = preparedCollections.get(facilities);
   if (cached) return cached;
   const result = facilities.flatMap(facility => {
-    const group = categoryOf(facility).group;
-    if (!group || !facilityAvailable(facility)) return [];
-    const point = facility.geometry.type === 'Point' ? facility.geometry.coordinates as Coordinate : undefined;
-    const polygons = facility.geometry.type === 'MultiPolygon' ? facility.geometry.coordinates as Coordinate[][][] : [];
-    const points = point ? [point] : polygons.flat(2);
-    if (!points.length || points.some(p => p.length < 2 || !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) return [];
-    return [{ facility, group, bounds: boundsOf(points), point, polygons }];
+    const prepared = prepareFacility(facility);
+    return prepared ? [prepared] : [];
   });
   preparedCollections.set(facilities, result);
   return result;
+}
+
+export async function prepareFacilitiesDuringLoad(facilities: ShoppingFeature[], signal: AbortSignal): Promise<void> {
+  const result: PreparedFacility[] = [];
+  let deadline = performance.now() + 6;
+  for (const facility of facilities) {
+    const prepared = prepareFacility(facility);
+    if (prepared) result.push(prepared);
+    if (performance.now() >= deadline) {
+      await yieldToBrowser();
+      signal.throwIfAborted();
+      deadline = performance.now() + 6;
+    }
+  }
+  preparedCollections.set(facilities, result);
 }
 
 export const NEARBY_FACILITIES_RADIUS_M = 1000;
