@@ -60,7 +60,11 @@ export default function BakedFacilityList({ candidates, group, onGroup, minutes,
         {GROUPS.map(g => <option key={g.id} value={g.id}>{g.name}（{candidates.filter(candidate => matchesFacilityFilter(candidate, g.id)).length}件）</option>)}
       </select>
     </label>}
-    {!entranceOnly && <p className="baked-facility-sort mt-3 text-xs text-stone-600" role="status" aria-live="polite">{label} {filtered.length}件 · {filtered.some(candidate => candidate.entranceRoute) ? '入口経路の試算を含む時間順' : '道路までの時間順'}</p>}
+    {!entranceOnly && <p className="baked-facility-sort mt-3 text-xs text-stone-600" role="status" aria-live="polite">
+      {label} {filtered.length}件 · {group !== 'all' && filtered.length === 0 && candidates.length > 0
+        ? `「すべて」を選ぶと、同じ徒歩圏の候補が${candidates.length}件見られます。`
+        : filtered.some(candidate => candidate.entranceRoute) ? '入口経路の試算を含む時間順' : '道路までの時間順'}
+    </p>}
     {!entranceOnly && (group === 'shopping' || group === 'supermarket') && <button type="button" className="mt-2 min-h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm font-semibold" onClick={() => onGroup(group === 'supermarket' ? 'shopping' : 'supermarket')}>
       {group === 'supermarket' ? 'すべての買い物候補を表示' : `食品スーパーに絞る（${supermarketCount}件）`}
     </button>}
