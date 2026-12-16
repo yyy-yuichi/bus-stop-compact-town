@@ -19,19 +19,40 @@ const result = applyFacilityGuidance(applyFacilityContacts(applyReleaseTemporary
 const ids = new Map(result.map(f => [f.id, f]));
 const presented = applyFacilityPresentation(result, additions);
 const changes = new Map(additions.presentation.map(row => [row.id, row]));
-assert.equal(changes.size, 26);
+assert.equal(changes.size, 34);
 assert.deepEqual(presented.map(f => f.id), result.map(f => f.id));
 for (const f of presented) {
   const original = ids.get(f.id);
   if (!changes.has(f.id)) assert.equal(f, original);
   else {
-    assert.equal(f.geometry, original.geometry);
+    const change = changes.get(f.id);
+    if (change.building) {
+      assert.deepEqual(f.geometry, {type:'MultiPolygon', coordinates:[[change.building.ring]]});
+      assert.deepEqual(original.geometry,change.expected.geometry);
+      assert.equal(f.properties.geometry_kind,change.building.area ? 'facility_area' : 'building');
+    } else assert.equal(f.geometry, original.geometry);
     assert.equal(f.properties.guide_review, original.properties.guide_review);
     assert.equal(f.properties.source_ids, original.properties.source_ids);
     assert.equal(f.properties.duplicate_of, original.properties.duplicate_of);
   }
 }
 const find = query => searchPlaces(query, [], presented).facilities;
+const buildings = additions.presentation.filter(x=>x.building);
+assert.equal(buildings.length,7);
+for(const row of buildings) {
+  assert(find(row.name).some(f=>f.id===row.id));
+  assert(find(row.expected.name).some(f=>f.id===row.id));
+}
+for (const bad of [ [[0,0],[1,0],[0,1],[0,0]], buildings[0].building.ring.slice(1) ]) {
+  const changed = structuredClone(additions);
+  changed.presentation.find(x=>x.building).building.ring=bad;
+  assert.throws(()=>applyFacilityPresentation(result,changed), /Invalid reviewed building/);
+}
+assert.equal(find('和田歯科医院').some(p=>p.id==='official-mhlw-3533356402520'),true);
+assert.equal(find('くぼた薬局').some(p=>p.id==='official-mhlw-355753'),true);
+assert.equal(find('福賀診療所')[0].id,'official-mhlw-3522356404950');
+assert.equal(categoryOf(find('道の駅上関海峡')[0]).id, 'food_shop');
+assert.equal(find('ウエスタまるき美祢店')[0].id,'osm-node-5257020071');
 const halls = new Set(['fuji-yamaguchi', 'osm-node-4098812296']);
 assert.deepEqual(find('フジグラン山口').filter(f => halls.has(f.id)).map(f => f.id), ['fuji-yamaguchi']);
 assert.deepEqual(find('フジグラン山口 食品館').map(f => f.id), ['osm-node-4098812296']);

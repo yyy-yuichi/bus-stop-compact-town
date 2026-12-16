@@ -45,7 +45,7 @@ try {
   const html = renderToStaticMarkup(React.createElement(Panel, { stops, facilities, categories: [], onCategories: noop, onStop: noop, onFacility: noop, mode: 'national', onMode: noop, busy: false, shoppingError: false, shoppingLoading: false, retryShopping: noop, selection: '', onReturnSearch: noop, municipalFailed: false, retryMunicipal: noop }));
   assert(!html.includes('audit-summary') && !html.includes('最新施設監査'));
   assert(!/限定根拠\s*[\d,]+件|未解決\s*[\d,]+件|確認(?:済み)?\s*[\d,]+件|未確認\s*[\d,]+件/.test(html), 'Internal review totals must not appear in the map UI');
-  assert(html.includes('施設一覧 <span>0件') && html.includes('国の代表点 4,418件') && html.includes('市の登録点 972件'), 'Ordinary facility and stop counts stay visible');
+  assert(html.includes('施設一覧 <span>0件') && html.includes('国の資料 4,418件') && html.includes('市の資料 972件'), 'Ordinary facility and stop counts stay visible');
   if (process.env.VITE_PRESENTATION_RELEASE === '1') {
     assert(!/徒歩圏試作|route-living\.html/u.test(html), 'Development navigation is absent from the presentation map');
   }

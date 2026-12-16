@@ -48,7 +48,8 @@ export function applyReleaseFacilityAdditions(
     const r = p?.registry_review;
     const coords = feature?.geometry?.type === 'Point' ? feature.geometry.coordinates : [];
     const medical = p?.verification_status === 'medical_register_listing' &&
-      r?.scope === 'medical_register' && ['hospital', 'clinic'].includes(p.category ?? '');
+      ((r?.scope === 'medical_register' && ['hospital', 'clinic', 'dentist'].includes(p.category ?? '')) ||
+        (r?.scope === 'pharmacy_register' && p.category === 'pharmacy'));
     const civic = p?.verification_status === 'public_register_listing' &&
       r?.scope === 'public_facility_directory' && p.category === 'townhall';
     if (feature?.type !== 'Feature' || typeof feature.id !== 'string' ||

@@ -169,6 +169,19 @@
 .search-return { width:100%; min-height:44px; padding:8px 12px; text-align:left; color:var(--green); background:#fffffff5; border-radius:12px; font-size:11px; font-weight:650; overflow-wrap:anywhere; }
 .detail-header { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; padding:20px 20px 17px; border-bottom:1px solid var(--line); background:#fff; }
 .detail-header>div { min-width:0; }
+.bus-stop-drawer .detail-eyebrow { flex-wrap:wrap; row-gap:5px; }
+.timetable-toggle { background:#e4f4ed; border:1px solid #99c8b4; color:#15533f; border-radius:8px; padding:3px 9px; font-size:13px; line-height:20px; margin:-3px 0; }
+.timetable-toggle[aria-expanded=true], .timetable-toggle:hover { color:white; background:#18593f; }
+.regional-guide { border:1px solid #bdd7cd; background:#f2f9f5; color:#234839; padding:13px; border-radius:12px; margin-bottom:16px; line-height:1.55; font-size:14px; }
+.regional-guide h3 { font-size:16px; font-weight:700; }
+.regional-guide p { margin:6px 0 0; }
+.regional-guide label { display:block; margin-top:12px; font-weight:600; }
+.regional-guide select, .regional-guide button, .regional-guide a, .return-to-original { display:block; width:100%; min-height:44px; padding:10px; text-align:left; font-weight:600; margin-top:7px; background:white; color:#14583d; border:1px solid #a5cbb7; border-radius:9px; }
+.regional-guide a { text-decoration:underline; text-underline-offset:3px; }
+.return-to-original { font-size:14px; margin:0 0 10px; }
+.road-unavailable summary { min-height:34px; padding-top:6px; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+.alternative-origins { margin-top:12px; }
+.alternative-origins button:hover, .return-to-original:hover { background:#e4f4ed; }
 .detail-header:has(.facility-list-jump-slot:not(:empty)) { gap:8px; }
 .detail-eyebrow { display:flex; align-items:center; gap:8px; font-size:10px; font-weight:600; color:#627669; margin-bottom:11px; }
 .detail-header h2 { font-size:20px; line-height:1.5; font-weight:750; overflow-wrap:anywhere; }

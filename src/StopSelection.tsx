@@ -116,7 +116,7 @@ export function StopSelectionProvider({ map, stops, selected, onSelect, active =
         <header><h2 id="stop-choice-title">{session?.kind === 'related' ? '別の乗り場を選ぶ' : '徒歩の起点を選ぶ'}（{choices.length}件）</h2>
           <button type="button" aria-label="選択一覧を閉じる" onClick={() => dispatch({ type: 'list', open: false })}>×</button></header>
         <p id="stop-choice-description">{session?.kind === 'overlap'
-          ? '地図上で重なって見える登録です。普段使う方面や、徒歩圏を見る代表点を選べます。'
+          ? '地図上でバス停が重なっています。利用する方面や、歩き始める位置を選んでください。'
           : '既存資料で関連付けた地点です。選ぶと、その1地点の詳細へ切り替わります。'}</p>
         <div className="stop-choice-list">{choices.map(stop => {
           const text = choiceText(stop);

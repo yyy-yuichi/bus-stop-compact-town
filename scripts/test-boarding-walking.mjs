@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { attachBoardingGuides } from '../src/boardingGuide.ts';
 import { attachBoardingWalks } from '../src/boardingWalking.ts';
-import { municipalCatalog, nationalCatalog } from '../src/stopCatalog.ts';
+import { municipalCatalog, nationalCatalog, nationalCatchmentId } from '../src/stopCatalog.ts';
 import { parseCatchment, bakedFacilityCandidates, prepareFacilities, clipCatchment, WALKING_METERS_PER_MINUTE } from '../src/bakedWalking.ts';
+
+import { reviewedOrigins } from '../src/reviewedOriginMatch.ts';
 
 const read = path => JSON.parse(fs.readFileSync(path, 'utf8'));
 const study = read('src/data/boarding-guide-study.json');
@@ -16,6 +18,34 @@ const urls = Object.fromEntries(Object.values(index.stops).filter(e => e.file).m
 const attached = attachBoardingWalks(stops, index, urls);
 assert.equal(JSON.stringify(stops), before, 'Source stops are not mutated');
 assert.equal(attached.filter(s => s.properties.boarding_walk).length, Object.keys(index.stops).length);
+const cities = read('src/data/stop-municipalities.json');
+const links = read('src/data/regional-timetables.json');
+assert.equal(new Set(links.map(r => r.city)).size, 19);
+assert(links.every(r => [r.url, r.more].every(u => new URL(u).protocol === 'https:') && r.note.endsWith('。')));
+// Also includes 51 boarding positions attached by the dedicated entrance modules.
+assert.equal(Object.keys(cities).length, 6166);
+assert(Object.values(cities).every(city => links.some(row => row.city === city)));
+assert(attached.every(s => links.some(row => row.city === cities[s.id])));
+assert(!JSON.stringify(study).includes('drive.google.com/'));
+const mapped = new Set();
+const origins = new Set();
+const destinations = new Set();
+for (const s of attached.filter(s => s.properties.source_kind === 'national')) {
+  const key = nationalCatchmentId(s);
+  const choices = reviewedOrigins(attached, key, s.properties.name);
+  if (!choices.length) continue;
+  mapped.add(s.id);
+  origins.add(key);
+  for (const t of choices) {
+    assert.equal(cities[t.id], cities[s.id]);
+    assert.equal(t.properties.boarding_guide.stop_name, s.properties.name);
+    assert.equal(t.id.split(':')[1], key);
+    destinations.add(t.id);
+  }
+}
+assert.deepEqual([mapped.size, origins.size, destinations.size], [137, 121, 136]);
+assert(destinations.has('walk-adopted:131.18491_34.3708:1'), 'A transfer hub does not change a verified origin ID');
+assert.equal(reviewedOrigins(attached, '131.18491_34.3708', '他の停留所').length, 0);
 const facilities = prepareFacilities([...read('public/data/shopping.geojson').features, ...read('public/data/civic-facilities.geojson').features]);
 const results = {};
 let count = 0;
