@@ -256,7 +256,7 @@ function useCatchment(id: string, origin: Coordinate, knownUnreachable: boolean,
   return { ...current, retry: () => setAttempt(n => n + 1) };
 }
 
-export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachable, focused, facilities, facilityState, retryFacilities, onFacility, minutes, scope, onMapFacilities, onEntranceRoutes, originGuide }: {
+export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachable, focused, facilities, facilityState, retryFacilities, onFacility, minutes, scope, onMapFacilities, onEntranceRoutes, originGuide, alternatives }: {
   map: L.Map | null; id: string; origin: Coordinate;
   dataUrl?: string;
   unreachable: Record<string, number | null> | null;
@@ -267,6 +267,7 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
   scope: string; onMapFacilities: (scope: string, ids: string[]) => void;
   onEntranceRoutes?: (scope: string, routes: Record<string, EntranceRoute>) => void;
   originGuide?: ReactNode;
+  alternatives?: ReactNode;
 }) {
   const jumpSlot = useContext(FacilityListJumpSlot);
   // Pin the reviewed national inputs separately from the ordinary external road store.
@@ -396,7 +397,13 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
       {catchmentError ? <section className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4" role="status">
         <p className="text-sm">徒歩圏のデータを読み込めませんでした。</p><button className="mt-3 min-h-11 rounded-lg border bg-white px-4 text-sm" onClick={retryCatchment}>再読み込み</button>
     </section> : loading ? <p className="mt-4 text-sm" role="status">徒歩圏を準備しています…</p> : <>
-      {!catchment && !entranceOnly ? <p className="mt-5 rounded-xl bg-amber-50 p-4 text-sm" role="status">{noCatchmentMessage(unreachable?.[id])}</p> : <>
+      {!catchment && !entranceOnly ? <>
+        <div className="road-unavailable rounded-xl bg-amber-50 p-3 text-sm" role="status">
+          <p className="font-semibold">この位置からは徒歩時間を計算できません</p>
+          <details><summary>地図の道につながらない理由</summary><p>{noCatchmentMessage(unreachable?.[id])}</p></details>
+        </div>
+        {alternatives}
+      </> : <>
         {entranceOnly && <div className="mt-5 rounded-xl bg-amber-50 p-4 text-sm" role="status">
           {entranceOutside
             ? <>
@@ -404,7 +411,7 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
               <p className="mt-1 text-xs">{reviewedEntrance.entranceRoute?.note}</p>
             </>
             : <p>{reviewedEntrance.facility.properties.name}の{walkingEndpoint(reviewedEntrance.entranceRoute)}までの経路を掲載しています。</p>}
-          <p>周辺施設の徒歩圏は未計算です。</p>
+          <p>時間を調べたのはこの経路だけです。周辺施設の徒歩圏は未計算です。</p>
         </div>}
         {!entranceOutside && <BakedFacilityList key={id} candidates={visibleCandidates} group={facilityGroup} onGroup={setFacilityGroup} minutes={minutes} state={facilityState} retry={retryFacilities} onFacility={onFacility} hasExcludedLocations={facilities.some(hasMapLocationIssue)} entranceOnly={entranceOnly} />}
       </>}

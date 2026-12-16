@@ -3,6 +3,7 @@ import L from 'leaflet';
 import type { BusCollection, BusFeature, ShoppingFeature } from './types';
 import { INITIAL_VIEW, MOBILE_COUNTY_VIEW } from './mapConfig';
 import BusStopDrawer from './BusStopDrawer';
+import ReviewedOrigins from './ReviewedOrigins';
 import BakedWalkingPanel, { useUnreachableStops } from './BakedWalkingPanel';
 import type { Coordinate } from './walking';
 import { nationalCatalog, nationalCatchmentId, municipalCatalog, pilotCatalog } from './stopCatalog';
@@ -196,7 +197,9 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
     };
   }, [map, attempt, mode]);
 
+  const [switchFrom, setSwitchFrom] = useState<{ from: string; to: string } | null>(null);
   const selectStop = useCallback((id: string) => {
+    setSwitchFrom(null);
     setSharedPlace(null); setShareWarning(false);
     setRequestedFacilityId('');
     setFacilitySelection(null);
@@ -348,6 +351,9 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
             <option value={5}>5分</option><option value={10}>10分</option><option value={15}>15分</option>
           </select>
         </label>}
+        {switchFrom?.to === selected && <button type="button" className="return-to-original" onClick={() => selectStop(switchFrom.from)}>
+          ← 国の資料のバス停位置に戻る
+        </button>}
         {!selectedStop.properties.boarding_walk && originGuide}
         {selectedStop.properties.boarding_guide?.review || selectedStop.properties.boarding_guide?.assignment_hold
           ? <LocationReviewPanel stop={selectedStop} map={map} scope={walkScope} onMapFacilities={showWalkFacilities} />
@@ -359,7 +365,11 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
             {selectedStop.properties.source_kind === 'municipal' && <MunicipalStopPanel map={map} stop={selectedStop} stops={stops} unreachable={unreachable} active={!selectedFacility} onStop={selectStop} />}
           </>
           : mode === 'national'
-          ? <BakedWalkingPanel onEntranceRoutes={showEntranceRoutes} scope={walkScope} onMapFacilities={showWalkFacilities} map={map} id={nationalCatchmentId(selectedStop)} origin={selectedStop.geometry.coordinates as Coordinate} unreachable={unreachable} focused={!selectedFacility} facilities={shopping.features} facilityState={shopping.loading ? 'loading' : shopping.error ? 'error' : 'ready'} retryFacilities={shopping.retry} onFacility={selectFacility} minutes={bakedMinutes} />
+          ? <BakedWalkingPanel alternatives={<ReviewedOrigins stops={stops} road={nationalCatchmentId(selectedStop)}
+              name={selectedStop.properties.name || ''} onSelect={to => {
+                selectStop(to);
+                setSwitchFrom({ from: selected, to });
+              }} />} onEntranceRoutes={showEntranceRoutes} scope={walkScope} onMapFacilities={showWalkFacilities} map={map} id={nationalCatchmentId(selectedStop)} origin={selectedStop.geometry.coordinates as Coordinate} unreachable={unreachable} focused={!selectedFacility} facilities={shopping.features} facilityState={shopping.loading ? 'loading' : shopping.error ? 'error' : 'ready'} retryFacilities={shopping.retry} onFacility={selectFacility} minutes={bakedMinutes} />
           : PilotWalkingPanel && <Suspense fallback={<p role="status">徒歩圏を準備しています…</p>}>
             <PilotWalkingPanel scope={walkScope} onMapFacilities={showWalkFacilities} map={map} id={selected} origin={selectedStop.geometry.coordinates as Coordinate}
               facilities={shopping.features} facilityState={shopping.loading ? 'loading' : shopping.error ? 'error' : 'ready'} retryFacilities={shopping.retry}

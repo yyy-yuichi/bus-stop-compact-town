@@ -22,18 +22,19 @@
   </ol>
 
   <h2>地図に表示するバス停と乗り場</h2>
-  <p>国の代表点4,418件、市の登録点972件（岩国市800件・光市172件）、個別の乗り場の案内を収録しています。方面や番号の根拠、確認が必要な点は、詳細の「方面・位置の根拠」などで確認できます。件数は元資料に基づく登録数です。利用する際は、標柱や運行事業者の案内をご確認ください。</p>
+  <p>国の資料にあるバス停4,418件、市の資料にあるバス停972件（岩国市800件・光市172件）、個別の乗り場の案内を収録しています。方面や番号の根拠、確認が必要な点は、詳細の「方面・位置の根拠」などで確認できます。件数は元資料に基づく登録数です。利用する際は、標柱や運行事業者の案内をご確認ください。</p>
 
   <h2 id="walking">徒歩圏の計算方法</h2>
-  <h3>国の代表点と計算済みの乗り場</h3>
+  <p>バス停の詳細から、市町やバス会社の案内を開けます。行きと帰りの便や予約の要否はリンク先でご確認ください。地図では乗り換えや時刻の検索はできません。</p>
+  <h3>バス停の位置によって歩く時間が変わります</h3>
   <p>OpenStreetMapの道路網と国土地理院の標高タイルを使い、時速4kmを基準に勾配の影響を加えた徒歩15分相当の道路範囲を事前計算しています。標高は5mメッシュを優先し、欠測は10mメッシュで補います。勾配は約30mの道なりの高低差から求めます。勾配5%以上の区間は赤、8%以上は濃い赤で示し、連続長25m未満の表示は間引きます。</p>
   <p>出発地点から道路への接続には30mの上限があります。施設候補は別に、到達できる道路の線分と施設の登録位置・建物・敷地との間隔が30m以内かを判定します。時間は施設に近い道路上の地点までの目安です。入口までの通路、横断、工事、信号待ち、段差などは現地でご確認ください。閉店済みの施設や、地図上の位置に確認が必要と記録された施設などは候補から除外します。</p>
-  <p>国の代表点は、同じ座標を小数5桁でまとめた3,946起点から計算しています。そのうち道路に接続できた3,657起点で道路範囲を表示します。個別の乗り場で徒歩圏を計算した場合は、その地点の座標を使います。</p>
+  <p>国の資料のバス停を同じ位置ごとにまとめると3,946か所です（緯度・経度を小数第5位までに丸めています）。道路につなげられた3,657か所で歩ける範囲の目安を表示します。実際にバスを降りる場所とずれることがあります。個別の乗り場で徒歩圏を計算した場合は、その地点の座標を使います。</p>
   <p>個別に確認した入口経路は、終点とそこまでの時間を表示します。入口経路だけを案内する起点では、周辺施設の徒歩圏は未計算と表示します。</p>
 
   <h2 id="sources">出典とデータ</h2>
   <h3>バス停と乗り場</h3>
-  <p>国の代表点は<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P11-2022.html">国土数値情報・バス停留所2022年度版</a>、市の登録点は<a href="https://yamaguchi-opendata.jp/ckan/dataset/352080-gtfsjp">岩国市GTFS-JP</a>と<a href="https://yamaguchi-opendata.jp/ckan/dataset/352101_kotsu001">光市の交通データ</a>を加工しています。利用条件は<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>（<a href="https://www.city.iwakuni.lg.jp/soshiki/8/36369.html">岩国市の案内</a>・<a href="https://www.city.hikari.lg.jp/soshiki/1/johosuishin/site/2281.html">光市の案内</a>）。岩国市の登録点には<a href="https://www.city.iwakuni.lg.jp/soshiki/61/115174.html">由宇地区バス</a>の採用分を含みます。国・市の登録点はそれぞれの原IDと位置で扱います。</p>
+  <p>国の資料のバス停は<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P11-2022.html">国土数値情報・バス停留所2022年度版</a>、市の資料のバス停は<a href="https://yamaguchi-opendata.jp/ckan/dataset/352080-gtfsjp">岩国市GTFS-JP</a>と<a href="https://yamaguchi-opendata.jp/ckan/dataset/352101_kotsu001">光市の交通データ</a>を加工しています。利用条件は<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>（<a href="https://www.city.iwakuni.lg.jp/soshiki/8/36369.html">岩国市の案内</a>・<a href="https://www.city.hikari.lg.jp/soshiki/1/johosuishin/site/2281.html">光市の案内</a>）。岩国市の資料のバス停には<a href="https://www.city.iwakuni.lg.jp/soshiki/61/115174.html">由宇地区バス</a>の採用分を含みます。国・市の資料のバス停はそれぞれの原IDと位置で扱います。</p>
   <p>個別の乗り場には、交通事業者や自治体の公開案内・交通データ、OpenStreetMapの候補点と照合した記録があります。地点ごとの出典と確認範囲は詳細に記載しています。</p>
   <h3>暮らしの施設</h3>
   <p>このアプリは以下の著作物を改変して利用しています。下松市の<a href="https://yamaguchi-opendata.jp/ckan/dataset/352071_park">都市公園一覧</a>、<a href="https://yamaguchi-opendata.jp/ckan/dataset/352071_preschool">子育て施設一覧</a>、<a href="https://yamaguchi-opendata.jp/ckan/dataset/352071_educational_institution">教育機関一覧</a>、<a href="https://yamaguchi-opendata.jp/ckan/dataset/352071_care_service">介護サービス事業所一覧</a>、山口県の<a href="https://yamaguchi-opendata.jp/ckan/dataset/care_service">介護サービス事業所一覧</a>。利用条件：<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>（<a href="https://www.city.kudamatsu.lg.jp/jyouhou/opendata.html">下松市の案内</a>・<a href="https://yamaguchi-opendata.jp/www/terms.html">県の利用規約</a>）。バス停と暮らしマップが分類・行集約・重複除外・GeoJSON変換を行っています。<a href="data/civic-facilities.geojson">自治体由来の施設データ</a>。</p>
@@ -41,13 +42,13 @@
   <h3 id="basemap">背景地図と徒歩圏データ</h3>
   <p>背景地図はOpenStreetMapの画像地図です。© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>。OpenStreetMap由来の施設・停留所・道路データは<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>に基づきます。徒歩圏には同データを加工した道路網と、<a href="https://maps.gsi.go.jp/development/ichiran.html#dem">国土地理院の地理院タイル（標高）</a>を加工した標高・勾配を使っています。再利用時には出典と加工した旨も表示してください。</p>
   <ul>
-    <li><a href="data/review-national.geojson" download>国の代表点（GeoJSON）</a>、<a href="data/review-stops.geojson" download>岩国市・光市の登録点（GeoJSON）</a>、<a href="data/review-routes.json" download>岩国市・光市の収録路線（JSON）</a></li>
-    <li><a href="data/baked-bus-stops.geojson" download>国の代表点からの徒歩圏の計算起点（GeoJSON）</a>、<a href="https://pub-64cdb45739c446ef86342de34ccd47a6.r2.dev/data/walk/index.json">国の代表点からの徒歩圏データ一覧（JSON）</a>、<a href="data/walk-unreachable.json" download>国の代表点で道路に接続できなかった起点（JSON）</a></li>
+    <li><a href="data/review-national.geojson" download>国の資料のバス停（GeoJSON）</a>、<a href="data/review-stops.geojson" download>岩国市・光市の資料のバス停（GeoJSON）</a>、<a href="data/review-routes.json" download>岩国市・光市の収録路線（JSON）</a></li>
+    <li><a href="data/baked-bus-stops.geojson" download>国の資料のバス停からの徒歩圏の計算起点（GeoJSON）</a>、<a href="https://pub-64cdb45739c446ef86342de34ccd47a6.r2.dev/data/walk/index.json">国の資料のバス停からの徒歩圏データ一覧（JSON）</a>、<a href="data/walk-unreachable.json" download>国の資料のバス停で道路に接続できなかった起点（JSON）</a></li>
     <li><a href="data/shopping.geojson" download>施設の基礎データ（GeoJSON）</a>、<a href="data/civic-facilities.geojson" download>自治体由来の施設データ（GeoJSON）</a>、施設の更新・確認データ（<a href="data/facility-current.json">現況</a>・<a href="data/facility-audit.json">点検</a>・<a href="data/facility-contacts.json">連絡先</a>・<a href="data/facility-guidance.json">案内</a>）</li>
   </ul>
 
   <h2>通信について</h2>
-  <p>背景地図はOpenStreetMapから、国の代表点の徒歩圏データはCloudflare R2から読み込みます。施設データや計算済みの個別乗り場の徒歩圏はサイトから配信します。これらの表示にはインターネット接続が必要で、配信元には通常の通信情報が送られます。公式案内などへのリンクを開くと外部サイトに移動します。</p>
+  <p>背景地図はOpenStreetMapから、国の資料のバス停の徒歩圏データはCloudflare R2から読み込みます。施設データや計算済みの個別乗り場の徒歩圏はサイトから配信します。これらの表示にはインターネット接続が必要で、配信元には通常の通信情報が送られます。公式案内などへのリンクを開くと外部サイトに移動します。</p>
 
   <h2>使用ライブラリ</h2>
   <p><a href="third-party-notices.txt">使用ライブラリのライセンス表記</a></p>

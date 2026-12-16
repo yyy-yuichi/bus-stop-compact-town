@@ -1,3 +1,4 @@
+import { containsOfficialPoint } from './facilityFreshness.ts';
 import { publicEvidenceUrl } from './facilityAudit.ts';
 import { SHOPPING_CATEGORIES, type ShoppingCategory } from './facilityCatalog.ts';
 import type { ShoppingFeature } from './types';
@@ -18,6 +19,9 @@ type Entry = {
   expected: Pick<ShoppingFeature['properties'], 'name' | 'category' | 'source_ids'> & { geometry: ShoppingFeature['geometry'] };
   name: string;
   aliases?: string;
+  city?: string;
+  address?: string;
+  building?: { way: number; version: number; ring: number[][]; area?: true };
 } & Pick<FacilityPresentation, 'note' | 'sources' | 'category' | 'group' | 'excludeWalking'>;
 
 const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
@@ -43,6 +47,27 @@ export function applyFacilityPresentation(facilities: ShoppingFeature[], release
         (entry.excludeWalking !== undefined && entry.excludeWalking !== true) ||
         !Array.isArray(entry.sources) || !entry.sources.length ||
         entry.sources.some(s => !s || !text(s.title) || !publicEvidenceUrl(s.url))) throw Error(`Invalid facility presentation: ${entry.id}`);
+    if ((entry.city !== undefined || entry.address !== undefined) &&
+        (!text(entry.city) || !text(entry.address) || !entry.address.includes(entry.city))) {
+      throw Error('Invalid published address');
+    }
+    // The audited point stays in expected. The selected building is not a door or a walking route.
+    if (entry.building) {
+      const { way, version, ring } = entry.building;
+      const center = original.geometry;
+      if (center.type !== 'Point' || (entry.building.area
+            ? original.id !== 'official-kaminoseki-kaikyo' || way !== 435011016 || original.properties.category !== 'food_shop'
+            : original.properties.category !== 'supermarket') ||
+          !Number.isSafeInteger(way) || way <= 0 || !Number.isSafeInteger(version) || version <= 0 ||
+          !entry.sources.some(s => s.url === `https://www.openstreetmap.org/way/${way}/history/${version}`) ||
+          !Array.isArray(ring) || ring.length < 4 || !equal(ring[0], ring[ring.length - 1]) ||
+          !ring.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) &&
+            Math.abs(p[0] - center.coordinates[0]) < .003 &&
+            Math.abs(p[1] - center.coordinates[1]) < .003) ||
+          !containsOfficialPoint({ type: 'Polygon', coordinates: [ring] }, center.coordinates)) {
+        throw Error('Invalid reviewed building');
+      }
+    }
     if (entry.group !== undefined) {
       const group = entry.group;
       if (!group || !text(group.representative) || !['duplicate', 'site'].includes(group.kind)) throw Error('Invalid facility group');
@@ -63,9 +88,13 @@ export function applyFacilityPresentation(facilities: ShoppingFeature[], release
     const original = facility.properties;
     const other = row.group && groups.get(row.group.representative)?.find(m => m.id !== row.id);
     const related = other && { id: other.id, name: other.name };
-    const searchNames = [original.search_names, original.name, row.aliases].filter(Boolean).join(' ');
-    return { ...facility, properties: {
+    const searchNames = [original.search_names, original.name, row.aliases, row.address].filter(Boolean).join(' ');
+    const geometry: ShoppingFeature['geometry'] = row.building
+      ? { type: 'MultiPolygon', coordinates: [[row.building.ring]] } : facility.geometry;
+    return { ...facility, geometry, properties: {
       ...original, name: row.name, search_names: searchNames,
+      ...(row.city && row.address ? { city: row.city, address: row.address, official_address: row.address } : {}),
+      ...(row.building ? { geometry_kind: row.building.area ? 'facility_area' as const : 'building' as const } : {}),
       release_presentation: { originalName: original.name, note: row.note, sources: structuredClone(row.sources),
         category: row.category, group: row.group && { ...row.group }, related, excludeWalking: row.excludeWalking },
     } };

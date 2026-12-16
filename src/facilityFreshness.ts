@@ -47,7 +47,7 @@ export function validateFreshnessReview(r: FreshnessReview, checkedAt: string): 
 }
 
 /** The point must come from a named official facility record, never a map viewport. */
-function containsOfficialPoint(g: ShoppingFeature['geometry'] | import('geojson').Polygon, p: number[]): boolean {
+export function containsOfficialPoint(g: ShoppingFeature['geometry'] | import('geojson').Polygon, p: number[]): boolean {
   if (g.type === 'Point') {
     const radians = (n: number) => n * Math.PI / 180;
     const [lon, lat] = g.coordinates;

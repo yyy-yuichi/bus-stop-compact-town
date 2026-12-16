@@ -47,23 +47,23 @@ export function groupStopsByExactCoordinate(stops: BusFeature[]): BusFeature[][]
 
 export function choiceText(stop: BusFeature) {
   const guide = stop.properties.boarding_guide;
-  const source = guide?.evidence === 'reviewed-walk-origin' ? '台帳の歩行起点'
-    : stop.properties.source_kind === 'national' ? '国の代表点'
-    : stop.properties.source_kind === 'municipal' ? `${stop.properties.city || '自治体'}の登録点`
-    : /^(node|way|relation)\//.test(stopId(stop)) ? 'OSMの原点' : '出典の登録点';
+  const source = guide?.evidence === 'reviewed-walk-origin' ? '降りて歩き始める位置'
+    : stop.properties.source_kind === 'national' ? '国の資料にあるバス停の位置'
+    : stop.properties.source_kind === 'municipal' ? `${stop.properties.city || '自治体'}の資料にあるバス停の位置`
+    : /^(node|way|relation)\//.test(stopId(stop)) ? 'OpenStreetMapに載っている位置' : '資料にあるバス停の位置';
   const notes: string[] = [];
   if (guide?.assignment_hold) notes.push('番号対応未確認');
   if (guide?.review) notes.push('位置候補');
   if (guide?.roadside_review?.status === 'hold') notes.push('乗り場位置：一部保留');
   else if (guide?.roadside_review?.status === 'confirmed') notes.push('乗り場位置：机上照合済み');
   if (guide?.role === 'alighting') notes.push('降車専用');
-  if (stop.properties.source_kind === 'national') notes.push('乗り場別ではない代表点');
+  if (stop.properties.source_kind === 'national') notes.push('実際に降りる場所とずれることがあります');
   const direction = guide?.summary || '方面未確認';
   const bracket = direction.indexOf('（');
   const headline = bracket > 0 && direction.slice(0, bracket).includes('方面')
     ? direction.slice(0, bracket) : direction;
   const originLabel = stop.properties.source_kind === 'national'
-    ? [source, stop.properties.operator].filter(Boolean).join(' · ')
+    ? [source, stop.properties.operator?.match(/[市町]$/) ? `運行者欄 ${stop.properties.operator}` : stop.properties.operator].filter(Boolean).join(' · ')
     : [guide?.summary, source, !guide ? stop.properties.operator : undefined].filter(Boolean).join(' · ');
   return {
     id: stopId(stop), name: stopName(stop), direction, headline, originLabel,

@@ -61,6 +61,8 @@ if(files.some(f=>/^assets\/maplibre-gl-worker-[\w-]+\.js$/.test(f.replaceAll('\\
 const basemapScripts=files.filter(f=>/^assets\/[\w.-]+\.js$/.test(f.replaceAll('\\','/'))).map(f=>fs.readFileSync(path.join(root,f),'utf8'));
 if(presentation) {
  const about=fs.readFileSync(path.join(root,'about.html'),'utf8');
+ if (fs.readFileSync('src/data/boarding-guide-study.json','utf8').includes('drive.google.com/') ||
+     basemapScripts.some(source=>source.includes('drive.google.com/'))) throw Error('Internal Drive URL in public boarding data or scripts');
  const forbidden=/walking-onoda\.json|route-living\.html|review\.html|boarding-location-confirmation\.pdf|乗り場表示の試作|おのだ周辺の徒歩圏試作/u;
  if([html,about,...basemapScripts].some(source=>forbidden.test(source))) throw Error('Prototype link or wording in presentation build');
  if([...generated.keys()].some(file=>!basemapScripts.some(source=>source.includes(file)))) throw Error('Startup data is not linked by the app');

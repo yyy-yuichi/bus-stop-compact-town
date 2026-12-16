@@ -87,8 +87,8 @@ export default function BakedFacilityList({ candidates, group, onGroup, minutes,
         <span className="row-arrow" aria-hidden="true">›</span>
       </button>;
     }) : <div className="mt-4 space-y-2 text-sm leading-relaxed">
-      <p>{group === 'all' ? `地図に登録された施設のうち、徒歩${minutes}分圏の候補は0件です。` : `地図に登録された施設のうち、徒歩${minutes}分圏の「${label}」候補は0件です。`}</p>
-      <p className="text-stone-600">未登録の施設や、道路データで経路を計算できない施設は一覧に出ません。</p>
+      <p>{group === 'all' ? `徒歩${minutes}分の範囲を計算しました。地図に登録された施設のうち、徒歩${minutes}分圏の候補は0件です。` : `地図に登録された施設のうち、徒歩${minutes}分圏の「${label}」候補は0件です。`}</p>
+      <p className="text-stone-600">未登録の施設や、道路データで経路を計算できない施設は一覧に出ません。実際には近くに施設がある場合もあります。</p>
       {minutes < 15 && <p>時間を広げて探せます。</p>}
     </div>}
     {filtered.length > limit && <button className="mt-3 min-h-11 w-full rounded-xl border border-stone-300 bg-white text-sm font-semibold" onClick={() => { nextFocus.current = `baked-facility-${filtered[limit].facility.id}`; setLimit(n => n + 12); }}>さらに{Math.min(12, filtered.length - limit)}件を表示</button>}

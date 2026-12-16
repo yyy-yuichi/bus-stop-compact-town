@@ -7,8 +7,8 @@ export interface BoardingGuide {
   role: 'boarding' | 'alighting';
   summary: string;
   directions: { route: string; text: string; next_stops: string[] }[];
-  source_url: string;
-  guide_url: string;
+  source_url?: string;
+  guide_url?: string;
   guide_label?: string;
   data_notice?: string;
   source_origin_label?: string;

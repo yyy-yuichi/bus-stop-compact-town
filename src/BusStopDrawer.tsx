@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { BusFeature } from './types';
 import MapIcon from './MapIcon';
@@ -10,6 +10,10 @@ import { choiceText } from './stopChoiceModel';
 import { FacilityListJumpSlot } from './FacilityListJump';
 
 const presentation = import.meta.env.VITE_PRESENTATION_RELEASE === '1';
+
+const RegionalTimetable = lazy(() => import('./RegionalTimetable').catch(() => ({
+  default: () => <p role="alert">時刻表の案内を読み込めませんでした。通信を確認してページを再読み込みしてください。</p>
+})));
 
 interface BusStopDrawerProps {
   stop: BusFeature;
@@ -25,8 +29,10 @@ export default function BusStopDrawer({ stop, onClose, hidden, onNational, walki
   const drawerRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [jumpSlot, setJumpSlot] = useState<HTMLDivElement | null>(null);
+  const [timetable, setTimetable] = useState('');
   const name = boardingTitle(stop);
   const id = String(stop.id || stop.properties?.['@id']);
+  const open = timetable === id;
   const national = stop.properties.source_kind === 'national';
   const municipal = stop.properties.source_kind === 'municipal';
   const boarding = stop.properties.source_kind === 'boarding-study';
@@ -53,6 +59,7 @@ export default function BusStopDrawer({ stop, onClose, hidden, onNational, walki
   }, [onClose, hidden]);
 
   useEffect(() => {
+    setTimetable('');
     drawerRef.current?.querySelector('.detail-body')?.scrollTo(0, 0);
   }, [id]);
 
@@ -60,7 +67,13 @@ export default function BusStopDrawer({ stop, onClose, hidden, onNational, walki
     className="detail-drawer bus-stop-drawer">
     <header className="detail-header">
       <div className="min-w-0">
-        <p className="detail-eyebrow"><span className={`stop-symbol${municipal ? ' municipal-symbol' : ''}`}><MapIcon name="bus" /></span>{municipal ? `${stop.properties.city}の停留所` : boarding ? 'バス停の乗り場' : presentation || national ? 'バス停' : 'バス停 · 徒歩圏試作'}</p>
+        <p className="detail-eyebrow"><span className={`stop-symbol${municipal ? ' municipal-symbol' : ''}`}><MapIcon name="bus" /></span>{municipal ? `${stop.properties.city}の停留所` : boarding ? 'バス停の乗り場' : presentation || national ? 'バス停' : 'バス停 · 徒歩圏試作'}
+          {(national || municipal || boarding) && <button type="button" className="timetable-toggle"
+            aria-controls="regional-timetable" aria-expanded={open} onClick={() => {
+              setTimetable(open ? '' : id);
+              drawerRef.current?.querySelector('.detail-body')?.scrollTo(0, 0);
+            }}>{open ? '時刻表を閉じる' : '時刻表を確認'}</button>}
+        </p>
         <h2 id="bus-drawer-title">{name}</h2>
         {national && <p className="detail-stop-origin">{choiceText(stop).originLabel}</p>}
       </div>
@@ -74,6 +87,11 @@ export default function BusStopDrawer({ stop, onClose, hidden, onNational, walki
     </header>
     {!presentation && !national && !municipal && !boarding && <button className="drawer-return" onClick={onNational}>← 県全体のバス停に戻る</button>}
     <div className="detail-body">
+      <div id="regional-timetable" hidden={!open}>
+        {open && <Suspense fallback={<p role="status">地域の案内を読み込んでいます…</p>}>
+          <RegionalTimetable key={id} stop={stop} />
+        </Suspense>}
+      </div>
       <StopChoiceButton stop={stop} />
       <FacilityListJumpSlot.Provider value={jumpSlot}>{children}</FacilityListJumpSlot.Provider>
       <SharePlace place={municipal ? { kind: 'municipal', id, ...(stop.properties.boarding_walk ? { minutes: bakedMinutes } : {}) } : boarding ? { kind: 'boarding', id, ...(stop.properties.boarding_walk ? { minutes: bakedMinutes } : {}) } : national ? { kind: 'national', id, minutes: bakedMinutes } : { kind: 'pilot', id, walking: walkingConditions }} />
