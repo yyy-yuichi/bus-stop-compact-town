@@ -15,13 +15,19 @@ export default function ReviewedOrigins({ stops, road, name, onSelect, nationalI
     return <p className="helper-text">国の資料に残る以前の路線です。この場所で今も乗り降りできるとは限りません。「時刻表を確認」から現在の交通手段をお確かめください。</p>;
   if (!options.length) return null;
   if (options[0].properties.boarding_guide?.evidence !== 'reviewed-walk-origin') {
-    const held = options.some(s => s.properties.boarding_guide?.roadside_review?.status === 'hold');
+    const reference = options[0].properties.boarding_guide?.evidence === 'reference-position';
+    const held = reference || options.some(s => s.properties.boarding_guide?.roadside_review?.status === 'hold');
     return <section aria-label="同じバス停の別の位置" className="regional-guide alternative-origins">
       <h3>「{name}」の別の位置を見る</h3>
       <p>{held ? '乗り降りする道路の側は未確認です。参考位置としてご覧ください。' : '利用する便の方面に合わせてお選びください。'}この位置からの道順や、横断できる場所を示すものではありません。</p>
-      {options.map(s => <button key={s.id} type="button" onClick={() => onSelect(String(s.id))}>
-        {s.properties.boarding_guide!.summary}の{held ? '参考位置' : '位置'}を開く <span aria-hidden="true">→</span>
-      </button>)}
+      {reference && <p>豊北のブルーライン交通です。東側は建物脇の通路の幅、西側は歩道までの通り方が未確認です。</p>}
+      {options.map(s => {
+        const label = s.properties.boarding_guide!.summary;
+        const short = label.split('（')[0];
+        return <button key={s.id} type="button" onClick={() => onSelect(String(s.id))}>
+          {reference ? label : (label.length > 52 && short.includes('方面') ? short : label) + (held ? 'の参考位置' : 'の位置')}を開く <span aria-hidden="true">→</span>
+        </button>;
+      })}
     </section>;
   }
   return <section aria-label="同じバス停の別の位置" className="regional-guide alternative-origins">

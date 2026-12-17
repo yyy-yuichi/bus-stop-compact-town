@@ -9,10 +9,10 @@ export default function FacilityFreshnessDetails({ facility }: { facility: Shopp
   const careServices = r.scope === 'registered_care_services';
   const operatorClosure = !!facility.properties.audit_review?.operator_closure;
   const schoolClosure = !!facility.properties.audit_review?.school_closure;
-  const dateLabel = { closed: operatorClosure ? '運営者公表の閉所時点' : schoolClosure ? '市資料の廃校時点' : careServices ? '指定廃止日' : childcare ? '閉園日' : school ? '閉校日' : facility.properties.category === 'library' ? '閉館日' : '閉店日', temporary_closure: careServices ? '掲載介護サービスの休止開始日' : childcare ? '休園開始日' : school ? '休校開始日' : '一時休止開始日', opened: '開店日', listed: '開店日', renamed: '名称変更日', service_change: '変更日', scheduled_closure: '営業終了予定日' }[r.event];
+  const dateLabel = { closed: operatorClosure ? '運営者公表の閉所時点' : schoolClosure ? '市資料の廃校時点' : careServices ? '指定廃止日' : childcare ? '閉園日' : school ? '閉校日' : facility.properties.category === 'library' ? '閉館日' : '閉店日', temporary_closure: careServices ? '掲載介護サービスの休止開始日' : childcare ? '休園開始日' : school ? '休校開始日' : '一時休止開始日', opened: '開店日', listed: '開店日', food_registration: '開店日', renamed: '名称変更日', service_change: '変更日', scheduled_closure: '営業終了予定日' }[r.event];
   return <section className="mb-5 rounded-xl border border-stone-300 bg-stone-50 p-4 text-sm leading-relaxed text-stone-800" aria-label="施設の変更確認">
     <h3 className="text-base font-bold">{freshnessLabel(facility)}</h3>
-    <p className="my-2 font-semibold">{dateLabel}：{freshnessDateText(r, facility.properties.category)}</p>
+    {r.event !== 'food_registration' && <p className="my-2 font-semibold">{dateLabel}：{freshnessDateText(r, facility.properties.category)}</p>}
     <p>{r.summary}</p>
     {careServices && <p>対象サービス：{r.affected_services?.join('、')}。元の記録に掲載された介護サービスについての確認です。建物全体や併設する別事業の閉鎖を意味しません。</p>}
     {facility.properties.duplicate_of && <p className="font-semibold">同じ店舗の登録をまとめています。この記録は通常の候補から除外し、<a className="underline" href={'#kind=facility&id=' + encodeURIComponent(facility.properties.duplicate_of)}>通常表示の店舗</a>からご覧いただけます。</p>}

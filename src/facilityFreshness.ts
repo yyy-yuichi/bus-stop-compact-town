@@ -3,8 +3,8 @@ import { SHOPPING_CATEGORIES } from './facilityCatalog.ts';
 import { validateRegistryReview, type RegistryReview } from './facilityRegistry.ts';
 
 export interface FreshnessReview {
-  status: 'closed' | 'temporarily_closed' | 'operating' | 'changed' | 'scheduled_change';
-  event: 'closed' | 'temporary_closure' | 'opened' | 'listed' | 'renamed' | 'service_change' | 'scheduled_closure';
+  status: 'closed' | 'temporarily_closed' | 'operating' | 'registered' | 'changed' | 'scheduled_change';
+  event: 'closed' | 'temporary_closure' | 'opened' | 'listed' | 'food_registration' | 'renamed' | 'service_change' | 'scheduled_closure';
   effective_at: string | null; checked_at: string; summary: string;
   date_precision?: 'day' | 'month' | 'unknown';
   scope?: 'registered_care_services';
@@ -24,7 +24,7 @@ const categories = new Set<string>(SHOPPING_CATEGORIES.map(c => c.id));
 const allowedChanges = new Set(['name', 'category', 'city', 'address', 'search_names']);
 
 export function validateFreshnessReview(r: FreshnessReview, checkedAt: string): void {
-  const statusForEvent = { closed: 'closed', temporary_closure: 'temporarily_closed', opened: 'operating', listed: 'operating', renamed: 'changed', service_change: 'changed', scheduled_closure: 'scheduled_change' };
+  const statusForEvent = { closed: 'closed', temporary_closure: 'temporarily_closed', opened: 'operating', listed: 'operating', food_registration: 'registered', renamed: 'changed', service_change: 'changed', scheduled_closure: 'scheduled_change' };
   if (!r || !Object.hasOwn(statusForEvent, r.event) || statusForEvent[r.event] !== r.status || !validDate(checkedAt) || !validDate(r.checked_at) || r.checked_at > checkedAt || !r.summary?.trim()) throw Error('Invalid freshness event');
   if (r.scope !== undefined || r.affected_services !== undefined) {
     if (r.scope !== 'registered_care_services' || !['closed', 'temporary_closure'].includes(r.event) ||
@@ -35,7 +35,7 @@ export function validateFreshnessReview(r: FreshnessReview, checkedAt: string): 
   // A current listing is not evidence of an opening date. Never invent one from a check/publication date.
   const precision = r.date_precision ?? (r.event === 'listed' ? 'unknown' : 'day');
   if (!['day', 'month', 'unknown'].includes(precision)) throw Error('Invalid date precision');
-  if (r.event === 'listed') {
+  if (r.event === 'listed' || r.event === 'food_registration') {
     if (precision !== 'unknown' || r.effective_at !== null) throw Error('Invalid listing date');
   } else if (['closed', 'temporary_closure'].includes(r.event) && precision === 'unknown') {
     if (r.effective_at !== null) throw Error('Unknown closure date must be null');
@@ -119,11 +119,15 @@ export function applyFacilityCurrent(base: ShoppingFeature[], value: unknown): S
   const additions: ShoppingFeature[] = [];
   for (const f of data.additions) {
     const p = f?.properties;
-    if (f?.type !== 'Feature' || !/^official-[a-z0-9-]+$/.test(String(f.id)) || byId.has(String(f.id)) || additions.some(a => a.id === f.id) || !p || p.duplicate_of !== undefined || !p.name?.trim() || !p.city?.trim() || !p.official_address?.trim() || !safeUrl(p.official_url) || !categories.has(p.category ?? '') || p.source !== '店舗公式情報' || p.license !== 'official-published-facts' || p.verification_status !== 'official_current_listing' || !validDate(p.verified_at) || p.verified_at > data.checked_at || p.source_timestamp !== p.verified_at || p.freshness_review?.checked_at !== p.verified_at || !p.location_verification?.trim()) throw Error('Invalid official facility addition');
+    const foodRegister = p?.verification_status === 'food_register_listing' &&
+      (p.category === 'food_shop' || p.category === 'cafe') && p.source === '厚生労働省 食品衛生申請等システム' &&
+      p.official_url === 'https://i2fas.mhlw.go.jp/faspub/page/opendatadownload.jsp?param=35000_food_business_all.csv' &&
+      p.license === 'PDL-1.0' && p.freshness_review?.event === 'food_registration';
+    if (f?.type !== 'Feature' || !/^official-[a-z0-9-]+$/.test(String(f.id)) || byId.has(String(f.id)) || additions.some(a => a.id === f.id) || !p || p.duplicate_of !== undefined || !p.name?.trim() || !p.city?.trim() || !p.official_address?.trim() || !safeUrl(p.official_url) || !categories.has(p.category ?? '') || (!foodRegister && (p.source !== '店舗公式情報' || p.license !== 'official-published-facts' || p.verification_status !== 'official_current_listing')) || !validDate(p.verified_at) || p.verified_at > data.checked_at || p.source_timestamp !== p.verified_at || p.freshness_review?.checked_at !== p.verified_at || !p.location_verification?.trim()) throw Error('Invalid official facility addition');
     if (!Array.isArray(p.source_ids) || !p.source_ids.length || p.source_ids.some(id => !/^official:[a-z0-9:-]+$/.test(id) || sourceIds.has(id)) || new Set(p.source_ids).size !== p.source_ids.length) throw Error('Duplicate or invalid new source ID');
     if (f.geometry?.type !== 'Point' || p.geometry_kind !== 'representative_point' || f.geometry.coordinates.length !== 2 || !f.geometry.coordinates.every(Number.isFinite) || f.geometry.coordinates[0] < 130 || f.geometry.coordinates[0] > 133 || f.geometry.coordinates[1] < 33 || f.geometry.coordinates[1] > 35) throw Error('Invalid official position');
     validateFreshnessReview(p.freshness_review!, data.checked_at);
-    if (!['opened', 'listed'].includes(p.freshness_review?.event ?? '') || !p.freshness_review!.sources.some(s => s.url === p.official_url)) throw Error('New facility requires current official evidence');
+    if ((!foodRegister && !['opened', 'listed'].includes(p.freshness_review?.event ?? '')) || !p.freshness_review!.sources.some(s => s.url === p.official_url)) throw Error('New facility requires current official evidence');
     p.source_ids.forEach(id => sourceIds.add(id)); additions.push(structuredClone(f));
   }
   const result = [...base.map(f => updates.get(String(f.id)) ?? verifications.get(String(f.id)) ?? f), ...additions];
@@ -195,5 +199,5 @@ export function freshnessLabel(f: ShoppingFeature): string {
     if (r.status === 'temporarily_closed') return '休園確認';
   }
   if (r.status === 'closed' && f.properties.category === 'library') return '閉館確認';
-  return { closed: '閉店確認', temporarily_closed: '一時休止確認', operating: '開店・掲載確認', changed: '名称・種別変更を確認', scheduled_change: '営業終了予定' }[r.status];
+  return { closed: '閉店確認', temporarily_closed: '一時休止確認', operating: '開店・掲載確認', registered: '食品営業の届出・許可情報', changed: '名称・種別変更を確認', scheduled_change: '営業終了予定' }[r.status];
 }
