@@ -104,7 +104,7 @@ const bakedIds=new Set(baked.features.map(f=>f.id));
 if(bakedIds.size!==3946||baked.features.length!==3946||baked.license!=='CC-BY-4.0')throw Error('Baked origin integrity');
 const unreachable=JSON.parse(fs.readFileSync(path.join(root,'data/walk-unreachable.json'),'utf8')).stops;
 const border=fs.readdirSync('src/data/boundary-walk').filter(n=>n.endsWith('.json'));
-if(border.length!==19)throw Error('Unexpected boundary walking set');
+if(border.length!==20)throw Error('Unexpected boundary walking set');
 for(const name of border) {
  const key=name.slice(0,-5);
  const raw=fs.readFileSync('src/data/boundary-walk/'+name);
@@ -112,12 +112,12 @@ for(const name of border) {
  if(!hit || !fs.readFileSync(path.join(root,'assets',hit)).equals(raw) ||
     !bakedIds.has(key) || Object.hasOwn(unreachable,key))throw Error('Missing or invalid boundary walking asset: '+name);
 }
-if(Object.keys(unreachable).length!==270||Object.keys(unreachable).some(id=>!bakedIds.has(id)))throw Error('Unreachable origin integrity');
+if(Object.keys(unreachable).length!==269||Object.keys(unreachable).some(id=>!bakedIds.has(id)))throw Error('Unreachable origin integrity');
 if(walkDataUrl){
   if(fs.existsSync(path.join(root,'data/walk')))throw Error('External walking data must not be bundled');
   const scripts=files.filter(f=>/^assets\/[\w.-]+\.js$/.test(f.replaceAll('\\','/')));
   if(!scripts.some(f=>fs.readFileSync(path.join(root,f),'utf8').includes(walkDataUrl)))throw Error('Missing external walking data URL');
-  console.log('External walking data: 3946 origins; 270 unconnected; 19 bundled boundary additions, initial 3657 external.');
+  console.log('External walking data: 3946 origins; 269 unconnected; 20 bundled road additions, initial 3657 external.');
 }else{
   const ids=JSON.parse(fs.readFileSync(path.join(root,'data/walk/index.json'),'utf8'));
   if(ids.length!==3657||new Set(ids).size!==3657||ids.some(id=>!bakedIds.has(id)||Object.hasOwn(unreachable,id)))throw Error('Local walking index integrity');

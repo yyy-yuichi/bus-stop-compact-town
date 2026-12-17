@@ -67,6 +67,32 @@ const originals = routeLinks.flatMap(row => {
 });
 assert.equal(new Set(originals.map(t=>t.id)).size,88);
 assert.equal(new Set(originals.map(nationalCatchmentId)).size,77);
+// Stop-specific guidance is independent of walking eligibility. A different
+// stop opens through a share link. It never becomes a walk from this stop.
+const travel = read('src/data/stop-travel-options.json');
+const byStopId = new Map(attached.map(s => [s.id, s]));
+const guided = new Set(originals);
+for (const [code, row] of Object.entries(travel)) {
+  const source = byStopId.get('mlit-p11-22-35:' + code);
+  assert(source, code);
+  guided.add(source);
+  assert(row.more.length || originals.includes(source));
+  for (const item of row.more) {
+    const url = new URL(item.href);
+    assert(item.label && url.protocol === 'https:' && url.hostname !== 'drive.google.com');
+  }
+  for (const item of [...row.view, ...row.targets]) {
+    const place = readPlaceLink(item.href);
+    const dest = byStopId.get(place?.id);
+    assert(dest && dest.id !== source.id && dest.properties.name === item.name, item.href);
+    assert.equal(place.kind, dest.properties.source_kind === 'boarding-study' ? 'boarding' : dest.properties.source_kind);
+    if (row.targets.includes(item)) assert.notEqual(source.properties.name, item.name);
+  }
+}
+assert.equal(guided.size, 147); // 139 reviewed again plus 8 with a separate walk already linked
+assert.equal(new Set([...guided].map(nationalCatchmentId)).size, 131);
+assert.equal(travel[24].targets.length, 0, 'Moved from the original position');
+assert.equal(travel[3185].targets.some(t => t.name === '沖部'), false);
 const references = attached.filter(s => s.properties.boarding_guide?.evidence==='reference-position');
 assert.equal(references.length,41);
 const waki=references.filter(s=>s.properties.source_namespace==='waki');
@@ -84,7 +110,12 @@ for(const s of references){
 const boundaryDir='src/data/boundary-walk';
 const gaps=read('public/data/walk-unreachable.json').stops;
 const files=fs.readdirSync(boundaryDir);
-assert.equal(files.length,19);
+assert.equal(files.length,20);
+const okibe = parseCatchment(read(boundaryDir+'/131.13275_34.02391.json'));
+assert.equal(okibe.snapGap,2.7);
+assert.equal(okibe.segments.length,359);
+assert.equal(nationalCatchmentId(raw.find(s=>s.id==='mlit-p11-22-35:3185')),'131.13275_34.02391');
+assert.notEqual(nationalCatchmentId(raw.find(s=>s.id==='mlit-p11-22-35:3234')),okibe.stopId);
 for(const f of files){
   const key=f.slice(0,-5);
   const c=parseCatchment(read(boundaryDir+'/'+f));

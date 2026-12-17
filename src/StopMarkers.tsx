@@ -108,8 +108,17 @@ export default function StopMarkers({ map, stops, selected }: {
     const draw = () => {
       const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.stopId : '';
       if (focused) focusId.current = focused;
-      group.clearLayers();
       const zoom = map.getZoom(), size = map.getSize();
+      // The one selected pin is positioned by Leaflet. A drawer resize or a
+      // second moveend does not require rebuilding it or restoring focus.
+      if (selected && !session && !focusId.current) {
+        const chosen = byId.get(selected);
+        const visible = !!chosen && map.getBounds().pad(0.2).contains(coordinate(chosen));
+        if (group.getLayers().length === Number(visible)) return;
+      }
+      // Measure visible panels before removing any pins from the DOM.
+      const blockers = !selected && zoom >= 14 ? panelRects(map) : [];
+      group.clearLayers();
       const view = { left: 8, top: 8, right: size.x - 8, bottom: size.y - 8 };
       const viewport = map.getBounds().pad(0.2);
       const exactGroups = (items: DisplayPoint[]) => {
@@ -145,7 +154,6 @@ export default function StopMarkers({ map, stops, selected }: {
         }
         if (session?.kind === 'overlap') layout(false);
       } else {
-        const blockers = panelRects(map);
         const points = stops.filter(stop => viewport.contains(coordinate(stop))).map(stop => {
           const point = map.latLngToContainerPoint(coordinate(stop));
           return { id: stopId(stop), x: point.x, y: point.y };
