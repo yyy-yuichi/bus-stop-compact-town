@@ -2,13 +2,23 @@ import { openingHours, phoneHref, detailText } from '../src/facilityDetails.ts';
 import { SHOPPING_CATEGORIES } from '../src/facilityCatalog.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { searchPlaces } from '../src/placeSearch.ts';
+import { searchPlaces, searchStops, stopSearchIndex } from '../src/placeSearch.ts';
 import { placeLink, readPlaceLink } from '../src/placeLink.ts';
 import { facilityIconMarkup } from '../src/facilityIcons.ts';
 import { municipalCatalog } from '../src/stopCatalog.ts';
 
 const read = name => JSON.parse(fs.readFileSync(`public/data/${name}`, 'utf8'));
 const stops = read('review-national.geojson').features;
+// Early batches can contain only national stops even when boarding points arrive later in the catalog.
+const sample = [
+  { id: 'text', properties: { name: '光駅前' } },
+  { id: 'exact', properties: { name: '光駅' } },
+  { id: 'boarding', properties: { boarding_guide: { stop_name: '光駅', number: '1' } } },
+];
+const batched = [...stopSearchIndex(sample.slice(0, 2), true), ...stopSearchIndex(sample.slice(2), true)];
+assert.deepEqual(batched, stopSearchIndex(sample));
+assert.deepEqual(searchStops('光駅', batched).map(stop => stop.id), ['boarding', 'exact', 'text']);
+assert.deepEqual(searchStops('光駅', stopSearchIndex(sample.slice(0, 2))).map(stop => stop.id), ['text', 'exact']);
 const facilities = read('shopping.geojson').features;
 const municipal = municipalCatalog(read('review-stops.geojson'), read('review-routes.json'));
 assert.equal(searchPlaces('岩国市', municipal, []).stops.length, 800);
