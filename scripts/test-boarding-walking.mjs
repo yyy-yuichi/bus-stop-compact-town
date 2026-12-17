@@ -25,7 +25,7 @@ const links = read('src/data/regional-timetables.json');
 assert.equal(new Set(links.map(r => r.city)).size, 19);
 assert(links.every(r => [r.url, r.more].every(u => new URL(u).protocol === 'https:') && r.note.endsWith('。')));
 // Also includes 51 boarding positions attached by the dedicated entrance modules.
-assert.equal(Object.keys(cities).length, 6205);
+assert.equal(Object.keys(cities).length, 6207);
 assert(Object.values(cities).every(city => links.some(row => row.city === city)));
 assert(attached.every(s => links.some(row => row.city === cities[s.id])));
 assert(!JSON.stringify(study).includes('drive.google.com/'));
@@ -48,7 +48,7 @@ for (const s of attached.filter(s => s.properties.source_kind === 'national')) {
 assert.deepEqual([mapped.size, origins.size, destinations.size], [137, 121, 136]);
 assert(destinations.has('walk-adopted:131.18491_34.3708:1'), 'A transfer hub does not change a verified origin ID');
 assert.equal(reviewedOrigins(attached, '131.18491_34.3708', '他の停留所').length, 0);
-assert.equal(Object.keys(linkedPositions).length,20);
+assert.equal(Object.keys(linkedPositions).length,27);
 for (const [id, [key, ...targets]] of Object.entries(linkedPositions)) {
   const stop = attached.find(s=>s.id===id);
   assert.equal(nationalCatchmentId(stop),key);
@@ -59,8 +59,16 @@ for (const [id, [key, ...targets]] of Object.entries(linkedPositions)) {
   assert.equal(reviewedOrigins(attached,key,name+'?',id).length,0);
   assert.equal(reviewedOrigins(attached,key,name,'mlit-p11-22-35:0').length,0);
 }
+assert.equal(reviewedOrigins(attached,'132.21467_34.00874','城ヶ崎','mlit-p11-22-35:3406').length,0);
+const routeLinks = read('src/data/stop-timetable-guides.json');
+const originals = routeLinks.flatMap(row => {
+  assert(row.label && row.note && new URL(row.url).protocol==='https:');
+  return row.ids.map(n=>attached.find(t=>t.id==='mlit-p11-22-35:'+n));
+});
+assert.equal(new Set(originals.map(t=>t.id)).size,88);
+assert.equal(new Set(originals.map(nationalCatchmentId)).size,77);
 const references = attached.filter(s => s.properties.boarding_guide?.evidence==='reference-position');
-assert.equal(references.length,39);
+assert.equal(references.length,41);
 const waki=references.filter(s=>s.properties.source_namespace==='waki');
 assert.equal(waki.length,23);
 assert.equal(new Set(waki.map(s=>s.properties.name)).size,23);

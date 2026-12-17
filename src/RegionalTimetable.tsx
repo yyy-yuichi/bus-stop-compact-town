@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { LocalTravelNotes } from './LocalTravelNotes';
 import guides from './data/regional-timetables.json';
 import areas from './data/stop-municipalities.json';
 import type { BusFeature } from './types';
@@ -49,6 +50,7 @@ export default function RegionalTimetable({ stop }: { stop: BusFeature }) {
       </select>
     </label>
     {guide && <div aria-live="polite">
+      {area === selected && <LocalTravelNotes id={String(stop.id)} area={area} name={stop.properties.name ?? ''} />}
       {iwami && <><p>益田市の「石見交通株式会社 トップページ」から{nijo
         ? '「二条線」をお選びください。臨時ダイヤの案内があります。'
         : '「小浜江崎線」をお選びください。'}運行日と停車する便をご確認ください。</p>

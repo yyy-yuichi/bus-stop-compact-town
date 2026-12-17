@@ -27,7 +27,8 @@ export default function FacilityDrawer({ facility, onClose, returnStop, entrance
   const official = p.verification_status === 'official_current_listing';
   const medicalRegister = p.verification_status === 'medical_register_listing';
   const publicRegister = p.verification_status === 'public_register_listing';
-  const officialRegister = medicalRegister || publicRegister;
+  const foodRegister = p.verification_status === 'food_register_listing';
+  const officialRegister = medicalRegister || publicRegister || foodRegister;
   const medical = category.group === 'medical';
   const mapLocationIssue = hasMapLocationIssue(facility);
   const isHaraFromHigashi1 = returnStop?.id === 'node/3508302364' && facility.id === 'official-mhlw-3522353142990';
@@ -86,7 +87,7 @@ export default function FacilityDrawer({ facility, onClose, returnStop, entrance
       <VerifiedFacilityDetails review={p.purpose_review} />
       <VerifiedFacilityDetails review={dispensingContactReview(p.dispensing_contact)} dateLabel="取得日" />
       {(p.visitor_note || p.freshness_review || p.registry_review || p.audit_review?.operator_closure || p.audit_review?.school_closure) && (p.registered_details || p.civic_details) ? <details className="source-details"><summary>取込時点の登録情報（履歴）</summary><p className="helper-text">以下は元データ取得時点の番号・サービス等です。上記の照合後の現行情報とは限りません。</p><RegisteredDetails details={p.registered_details} civicSources={p.civic_sources} civicDetails={p.civic_details} /></details> : <RegisteredDetails details={p.registered_details} civicSources={p.civic_sources} civicDetails={p.civic_details} />}
-      {(p.official_url || p.website) && <a className="primary-link" href={p.official_url || p.website} target="_blank" rel="noreferrer">{medicalRegister ? '厚生労働省の掲載資料' : publicRegister ? '行政・運営者の施設案内' : imported || civic ? 'ウェブサイト' : '公式サイト'} <span aria-hidden="true">↗</span></a>}
+      {!foodRegister && (p.official_url || p.website) && <a className="primary-link" href={p.official_url || p.website} target="_blank" rel="noreferrer">{medicalRegister ? '厚生労働省の掲載資料' : publicRegister ? '行政・運営者の施設案内' : imported || civic ? 'ウェブサイト' : '公式サイト'} <span aria-hidden="true">↗</span></a>}
       <SharePlace place={{ kind: 'facility', id: String(facility.id) }} />
       <details className="source-details"><summary>登録情報・確認状況</summary>
       {p.freshness_review && <p className="facility-status">元データの出典は下記のとおりです。更新した名称・種別・開閉店情報の確認範囲は、上部の「施設の変更確認」をご覧ください。</p>}

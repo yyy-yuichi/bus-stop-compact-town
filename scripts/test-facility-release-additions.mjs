@@ -53,6 +53,18 @@ for (const bad of [ [[0,0],[1,0],[0,1],[0,0]], buildings[0].building.ring.slice(
 assert.equal(find('和田歯科医院').some(p=>p.id==='official-mhlw-3533356402520'),true);
 assert.equal(find('くぼた薬局').some(p=>p.id==='official-mhlw-355753'),true);
 assert.equal(find('福賀診療所')[0].id,'official-mhlw-3522356404950');
+assert.deepEqual(find('福賀診療所')[0].geometry.coordinates, [131.60005587,34.51740028]);
+const foods = additions.stores.filter(f => f.properties.verification_status === 'food_register_listing');
+assert.equal(foods.length, 6);
+for (const f of foods) {
+  assert(find(f.properties.name).some(p=>p.id===f.id));
+  assert.equal(f.properties.category, f.id==='official-iwakuni-wood-mikawa'?'cafe':'food_shop');
+  assert.equal(f.properties.freshness_review.status,'registered');
+  assert.equal(f.properties.freshness_review.effective_at,null);
+}
+const renamedFood = structuredClone(additions);
+renamedFood.stores.find(f=>f.id===foods[0].id).properties.category='supermarket';
+assert.throws(()=>applyReleaseFacilityAdditions(raw,reviews,renamedFood), /Invalid official facility addition/);
 assert.equal(categoryOf(find('道の駅上関海峡')[0]).id, 'food_shop');
 assert.equal(find('ウエスタまるき美祢店')[0].id,'osm-node-5257020071');
 const halls = new Set(['fuji-yamaguchi', 'osm-node-4098812296']);

@@ -25,10 +25,13 @@ export default function BoardingGuidePanel({ stop, map, active }: {
       <details className="boarding-evidence"><summary>位置の資料と利用条件</summary>
         <p>{guide.location_description}</p>
         <a href={guide.guide_url} target="_blank" rel="noopener noreferrer">{guide.guide_label} ↗</a>
+        {String(stop.id).startsWith('node/') && <p>
+          <a href={guide.source_url} target="_blank" rel="noopener noreferrer">登録位置 © OpenStreetMap contributors ↗</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL ↗</a>
+        </p>}
         {(town || stop.properties.source_stop_id?.startsWith('M')) && <p>
           <a href={'https://tshimada-datalab.jpn.org/transport/gtfs-viewer/zip/' + archive}>GTFSの保存版（ZIP）</a> · <a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY 4.0 ↗</a>
         </p>}
-        {!town && <a href={guide.source_url}>船鉄の停留所位置（CSV）</a>}
+        {stop.properties.source_namespace === 'sentetsu' && <a href={guide.source_url}>船鉄の停留所位置（CSV）</a>}
       </details>
     </section>;
   }
