@@ -19,6 +19,15 @@ const batched = [...stopSearchIndex(sample.slice(0, 2), true), ...stopSearchInde
 assert.deepEqual(batched, stopSearchIndex(sample));
 assert.deepEqual(searchStops('光駅', batched).map(stop => stop.id), ['boarding', 'exact', 'text']);
 assert.deepEqual(searchStops('光駅', stopSearchIndex(sample.slice(0, 2))).map(stop => stop.id), ['text', 'exact']);
+// The catalog first contains national stops, then includes individual boarding points.
+// Warming the first catalog cannot freeze priority or reuse text for a replacement record.
+const cache = new WeakMap();
+const early = stopSearchIndex(sample.slice(0, 2), false, cache);
+const complete = stopSearchIndex(sample, true, cache);
+assert.deepEqual(complete, batched);
+assert.deepEqual(searchStops('光駅', early).map(stop => stop.id), ['text', 'exact']);
+const changed = { ...sample[1], properties: { name: '別の駅' } };
+assert.deepEqual(searchStops('光駅', stopSearchIndex([changed], true, cache)), []);
 const facilities = read('shopping.geojson').features;
 const municipal = municipalCatalog(read('review-stops.geojson'), read('review-routes.json'));
 assert.equal(searchPlaces('岩国市', municipal, []).stops.length, 800);

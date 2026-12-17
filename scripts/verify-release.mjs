@@ -2,14 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { presentationFiles } from './presentation-files.mts';
-import { startupAssets } from './startup-assets.mts';
+import { startupAssets, startupPaths } from './startup-assets.mts';
 const root=process.argv[2] || 'dist';
 const walkDataUrl=process.env.VITE_WALK_DATA_URL;
 const presentation=process.env.VITE_PRESENTATION_RELEASE === '1';
 if(presentation && (!walkDataUrl || process.env.VITE_BOARDING_STUDY !== '1' || process.env.VITE_ENTRANCE_STUDY !== '1')) {
  throw Error('Presentation release requires the regular walking data, boarding locations, and entrance routes');
 }
-const generated = new Map((presentation ? startupAssets(process.cwd()) : []).map(asset => [asset.fileName, asset.content]));
+const assets = presentation ? startupAssets(process.cwd()) : [];
+const generated = new Map(assets.map(asset => [asset.fileName, asset.content]));
 const retained=presentation ? new Set(['index.html', ...presentationFiles(process.cwd(), process.env.VITE_ENTRANCE_STUDY === '1'), ...generated.keys()]) : null;
 const files=fs.readdirSync(root,{recursive:true}).filter(f=>fs.statSync(path.join(root,f)).isFile());
 for(const f of files){
@@ -65,7 +66,7 @@ if(presentation) {
      basemapScripts.some(source=>source.includes('drive.google.com/'))) throw Error('Internal Drive URL in public boarding data or scripts');
  const forbidden=/walking-onoda\.json|route-living\.html|review\.html|boarding-location-confirmation\.pdf|乗り場表示の試作|おのだ周辺の徒歩圏試作/u;
  if([html,about,...basemapScripts].some(source=>forbidden.test(source))) throw Error('Prototype link or wording in presentation build');
- if([...generated.keys()].some(file=>!basemapScripts.some(source=>source.includes(file)))) throw Error('Startup data is not linked by the app');
+ if(Object.values(startupPaths(assets)).some(file=>!basemapScripts.some(source=>source.includes(file)))) throw Error('Startup data is not linked by the app');
  for(const [,href] of about.matchAll(/href="((?:data\/|third-party-notices\.txt)[^"#]*)"/g)) {
   if(!retained.has(href)) throw Error(`An attribution link is missing from the presentation release: ${href}`);
  }

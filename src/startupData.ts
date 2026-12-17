@@ -1,10 +1,12 @@
+import { detailFileName } from './facilityAssetKeys';
 type StartupData = 'national' | 'municipal' | 'boarding' | 'facilities' | 'facility-search' | `facility-detail-${number}`;
-declare const __STARTUP_DATA__: Partial<Record<StartupData, string>> | null;
+declare const __STARTUP_DATA__: Partial<Record<StartupData | 'detailHashes', string>> | null;
 
 const files = typeof __STARTUP_DATA__ === 'undefined' ? null : __STARTUP_DATA__;
 
 async function fetchStartupData(name: StartupData, signal: AbortSignal, priority: RequestPriority) {
-  const path = files?.[name];
+  const path = files?.detailHashes && name.startsWith('facility-detail-')
+    ? detailFileName(name, files.detailHashes) : files?.[name];
   if (!path || typeof DecompressionStream !== 'function') return null;
   const response = await fetch(`${import.meta.env.BASE_URL}${path}`, { signal, priority });
   return response.ok && response.body ? response.body.pipeThrough(new DecompressionStream('gzip')) : null;
