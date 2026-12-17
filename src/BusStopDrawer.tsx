@@ -67,7 +67,7 @@ export default function BusStopDrawer({ stop, onClose, hidden, onNational, walki
     className="detail-drawer bus-stop-drawer">
     <header className="detail-header">
       <div className="min-w-0">
-        <p className="detail-eyebrow"><span className={`stop-symbol${municipal ? ' municipal-symbol' : ''}`}><MapIcon name="bus" /></span>{municipal ? `${stop.properties.city}の停留所` : boarding ? 'バス停の乗り場' : presentation || national ? 'バス停' : 'バス停 · 徒歩圏試作'}
+        <p className="detail-eyebrow"><span className={`stop-symbol${municipal ? ' municipal-symbol' : ''}`}><MapIcon name="bus" /></span>{municipal ? `${stop.properties.city}の停留所` : stop.properties.boarding_guide?.evidence === 'reference-position' ? '停留所の参考位置' : boarding ? 'バス停の乗り場' : presentation || national ? 'バス停' : 'バス停 · 徒歩圏試作'}
           {(national || municipal || boarding) && <button type="button" className="timetable-toggle"
             aria-controls="regional-timetable" aria-expanded={open} onClick={() => {
               setTimetable(open ? '' : id);

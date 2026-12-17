@@ -11,7 +11,7 @@ export interface BusProperties {
   boarding_walk?: import('./boardingWalking').BoardingWalkSource;
   source_year?: number;
   source_url?: string;
-  source_namespace?: 'hikari' | 'iwakuni';
+  source_namespace?: 'hikari' | 'iwakuni' | 'waki' | 'sentetsu';
   source_stop_id?: string;
   source_date?: string;
   city?: string;

@@ -5,6 +5,8 @@ import { attachBoardingWalks } from '../src/boardingWalking.ts';
 import { municipalCatalog, nationalCatalog, nationalCatchmentId } from '../src/stopCatalog.ts';
 import { parseCatchment, bakedFacilityCandidates, prepareFacilities, clipCatchment, WALKING_METERS_PER_MINUTE } from '../src/bakedWalking.ts';
 
+import { linkedPositions } from '../src/linkedPositions.ts';
+import { readPlaceLink } from '../src/placeLink.ts';
 import { reviewedOrigins } from '../src/reviewedOriginMatch.ts';
 
 const read = path => JSON.parse(fs.readFileSync(path, 'utf8'));
@@ -23,7 +25,7 @@ const links = read('src/data/regional-timetables.json');
 assert.equal(new Set(links.map(r => r.city)).size, 19);
 assert(links.every(r => [r.url, r.more].every(u => new URL(u).protocol === 'https:') && r.note.endsWith('。')));
 // Also includes 51 boarding positions attached by the dedicated entrance modules.
-assert.equal(Object.keys(cities).length, 6166);
+assert.equal(Object.keys(cities).length, 6205);
 assert(Object.values(cities).every(city => links.some(row => row.city === city)));
 assert(attached.every(s => links.some(row => row.city === cities[s.id])));
 assert(!JSON.stringify(study).includes('drive.google.com/'));
@@ -46,6 +48,43 @@ for (const s of attached.filter(s => s.properties.source_kind === 'national')) {
 assert.deepEqual([mapped.size, origins.size, destinations.size], [137, 121, 136]);
 assert(destinations.has('walk-adopted:131.18491_34.3708:1'), 'A transfer hub does not change a verified origin ID');
 assert.equal(reviewedOrigins(attached, '131.18491_34.3708', '他の停留所').length, 0);
+assert.equal(Object.keys(linkedPositions).length,20);
+for (const [id, [key, ...targets]] of Object.entries(linkedPositions)) {
+  const stop = attached.find(s=>s.id===id);
+  assert.equal(nationalCatchmentId(stop),key);
+  const name=stop.properties.name;
+  const choices=reviewedOrigins(attached,key,name,id);
+  assert.deepEqual(choices.map(s=>s.id).sort(),targets.sort(),id);
+  for(const c of choices)assert.equal(cities[c.id],cities[id]);
+  assert.equal(reviewedOrigins(attached,key,name+'?',id).length,0);
+  assert.equal(reviewedOrigins(attached,key,name,'mlit-p11-22-35:0').length,0);
+}
+const references = attached.filter(s => s.properties.boarding_guide?.evidence==='reference-position');
+assert.equal(references.length,39);
+const waki=references.filter(s=>s.properties.source_namespace==='waki');
+assert.equal(waki.length,23);
+assert.equal(new Set(waki.map(s=>s.properties.name)).size,23);
+for(const s of references){
+  const g=s.properties.boarding_guide;
+  const town=waki.includes(s);
+  assert(g.number===null && g.directions.length===0 && g.data_notice);
+  assert.equal(s.properties.city,cities[s.id]);
+  assert.equal(s.properties.source_kind,town?'municipal':'boarding-study');
+  assert.equal(readPlaceLink('#kind='+(town?'municipal':'boarding')+'&id='+encodeURIComponent(s.id)+'&minutes=15')?.id,s.id);
+  assert.equal(Boolean(s.properties.boarding_walk?.url),s.id!=='sentetsu:Sc62_01');
+}
+const boundaryDir='src/data/boundary-walk';
+const gaps=read('public/data/walk-unreachable.json').stops;
+const files=fs.readdirSync(boundaryDir);
+assert.equal(files.length,19);
+for(const f of files){
+  const key=f.slice(0,-5);
+  const c=parseCatchment(read(boundaryDir+'/'+f));
+  assert.equal(c.stopId,key);
+  assert(c.snapGap<=30 && !Object.hasOwn(gaps,key));
+  assert.deepEqual(c.origin,key.split('_').map(Number));
+  assert(raw.some(s=>s.properties.source_kind==='national'&&nationalCatchmentId(s)===key));
+}
 const facilities = prepareFacilities([...read('public/data/shopping.geojson').features, ...read('public/data/civic-facilities.geojson').features]);
 const results = {};
 let count = 0;

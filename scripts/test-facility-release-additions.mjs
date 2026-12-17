@@ -19,7 +19,9 @@ const result = applyFacilityGuidance(applyFacilityContacts(applyReleaseTemporary
 const ids = new Map(result.map(f => [f.id, f]));
 const presented = applyFacilityPresentation(result, additions);
 const changes = new Map(additions.presentation.map(row => [row.id, row]));
-assert.equal(changes.size, 34);
+assert.equal(changes.size, 35);
+assert.equal(changes.get('official-hagi-yutori-tamagawa').building.way,572935444);
+assert.equal(changes.get('official-hagi-yutori-tamagawa').expected.category,'food_shop');
 assert.deepEqual(presented.map(f => f.id), result.map(f => f.id));
 for (const f of presented) {
   const original = ids.get(f.id);
@@ -38,7 +40,7 @@ for (const f of presented) {
 }
 const find = query => searchPlaces(query, [], presented).facilities;
 const buildings = additions.presentation.filter(x=>x.building);
-assert.equal(buildings.length,7);
+assert.equal(buildings.length,8);
 for(const row of buildings) {
   assert(find(row.name).some(f=>f.id===row.id));
   assert(find(row.expected.name).some(f=>f.id===row.id));

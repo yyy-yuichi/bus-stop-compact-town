@@ -16,6 +16,22 @@ export default function BoardingGuidePanel({ stop, map, active }: {
     return () => { map.off('resize', focus); };
   }, [map, active, stop]);
   if (!guide) return null;
+  if (guide.evidence === 'reference-position') {
+    const town = stop.properties.source_namespace === 'waki';
+    const archive = town ? 'wakigtfs20230401.zip' : 'SentetsuGTFS-JP.zip';
+    return <section className="boarding-guide" aria-label="停留所の参考位置">
+      <p className="boarding-direction">{guide.summary}</p>
+      <p className="helper-text">{guide.data_notice}</p>
+      <details className="boarding-evidence"><summary>位置の資料と利用条件</summary>
+        <p>{guide.location_description}</p>
+        <a href={guide.guide_url} target="_blank" rel="noopener noreferrer">{guide.guide_label} ↗</a>
+        {(town || stop.properties.source_stop_id?.startsWith('M')) && <p>
+          <a href={'https://tshimada-datalab.jpn.org/transport/gtfs-viewer/zip/' + archive}>GTFSの保存版（ZIP）</a> · <a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY 4.0 ↗</a>
+        </p>}
+        {!town && <a href={guide.source_url}>船鉄の停留所位置（CSV）</a>}
+      </details>
+    </section>;
+  }
   return <section className="boarding-guide" aria-label="乗り場の方面">
     <p className="boarding-direction">{guide.summary}</p>
     {guide.roadside_review && <div className="helper-text" aria-label="道路側の確認状況">

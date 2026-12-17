@@ -22,7 +22,7 @@ export function readPlaceLink(hash: string): SharedPlace | null {
   if (kind === 'boarding' && privateHallStop && params.getAll('minutes').length === 1
       && params.get('minutes') === '15' && !params.has('speed')) return { kind, id, minutes: 15 };
   if ((kind === 'boarding' && /^(node\/\d+|walk-adopted:\d+\.\d+_\d+\.\d+:\d+|taka-\d+|busit:\d+|sentetsu:[A-Za-z0-9_-]{1,100}|bocho:\d{8}-\d{12}|jr-chugoku:\d+ \d+|ube-official-map:[A-Za-z0-9_-]+:\d+)$/.test(id)) ||
-      (kind === 'municipal' && /^(hikari|iwakuni):[a-zA-Z0-9_.-]{1,100}$/.test(id)) ||
+      (kind === 'municipal' && /^(hikari|iwakuni|waki):[a-zA-Z0-9_.-]{1,100}$/.test(id)) ||
       (kind === 'national' && /^mlit-p11-22-35:\d+$/.test(id))) {
     if (!params.has('minutes') && !params.has('speed')) return { kind, id };
     if (params.has('speed') || params.getAll('minutes').length !== 1) return null;
