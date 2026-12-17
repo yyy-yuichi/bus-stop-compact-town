@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { resolveMapFacilities, facilitySources } from '../src/resolveMapFacilities.ts';
 import { facilitySearchIndex } from '../src/placeSearch.ts';
-import { detailShardCount, facilityDetailKey } from '../src/facilityAssetKeys.ts';
+import { detailShardCount, facilityDetailKey, detailFileName } from '../src/facilityAssetKeys.ts';
 import type { ShoppingFeature } from '../src/types.ts';
 
 export function startupAssets(root: string) {
@@ -26,6 +26,16 @@ export function startupAssets(root: string) {
     const json = key === 'facilities' ? '[\n' + facilities.map(facility => JSON.stringify(facility)).join(',\n') + '\n]\n' : JSON.stringify(value);
     const content = gzipSync(json, { level: 9 });
     const hash = createHash('sha256').update(content).digest('hex').slice(0, 16);
-    return { key, fileName: `data/initial-${key}-${hash}.json.gz`, content };
+    return { key, hash, fileName: `data/initial-${key}-${hash}.json.gz`, content };
   });
+}
+
+export function startupPaths(assets: ReturnType<typeof startupAssets>) {
+  const details = assets.filter(a => a.key.startsWith('facility-detail-'));
+  const detailHashes = details.map(a => a.hash).join('');
+  if (details.length !== detailShardCount || details.some(a => detailFileName(a.key, detailHashes) !== a.fileName)) {
+    throw Error('Invalid facility detail file order or digest');
+  }
+  const paths = Object.fromEntries(assets.filter(a => !a.key.startsWith('facility-detail-')).map(a => [a.key, a.fileName]));
+  return { ...paths, detailHashes };
 }

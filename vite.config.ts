@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { presentationFiles } from './scripts/presentation-files.mts';
-import { startupAssets } from './scripts/startup-assets.mts';
+import { startupAssets, startupPaths } from './scripts/startup-assets.mts';
 
 const presentation = process.env.VITE_PRESENTATION_RELEASE === '1';
 
@@ -50,7 +50,7 @@ export default defineConfig(({ command }): UserConfig => {
   return {
     base: './',
     publicDir: presentation ? false : 'public',
-    define: { __STARTUP_DATA__: JSON.stringify(assets.length ? Object.fromEntries(assets.map(asset => [asset.key, asset.fileName])) : null) },
+    define: { __STARTUP_DATA__: JSON.stringify(assets.length ? startupPaths(assets) : null) },
     plugins: [tailwindcss(), presentation ? copyPresentationFiles() : keepConfirmationInStudy(), {
       name: 'emit-startup-data',
       generateBundle() {

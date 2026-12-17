@@ -43,13 +43,21 @@ export function searchFacilities(query: string, entries: FacilitySearchEntry[]) 
   return matches.filter(([id,,,,,representative]) => !representative || representative === id || !ids.has(representative));
 }
 
-export function stopSearchIndex(stops: BusFeature[], boardingSearch = stops.some(stop => !!stop.properties.boarding_guide)) {
+export type StopTextCache = WeakMap<BusFeature, { name: string; title: string; text: string }>;
+
+export function stopSearchIndex(stops: BusFeature[], boardingSearch = stops.some(stop => !!stop.properties.boarding_guide), cache?: StopTextCache) {
   return stops.map(stop => {
+    // A new catalog may add boarding points without changing most national stops.
+    // Reuse only text for the identical record. Ranking belongs to the new catalog.
+    const saved = cache?.get(stop);
+    if (saved) return { stop, boardingSearch, ...saved };
     const p = stop.properties, guide = p.boarding_guide;
     const boardingName = guide?.number ? `${guide.number}のりば` : undefined;
     const name = searchable([guide?.stop_name || p['name:ja'] || p.name]);
-    return { stop, boardingSearch, name, title: name + (boardingName ?? ''), text:
+    const fields = { name, title: name + (boardingName ?? ''), text:
       searchable([guide?.stop_name, p['name:ja'], p.name, p.operator, p.city, boardingName, guide?.summary]) };
+    cache?.set(stop, fields);
+    return { stop, boardingSearch, ...fields };
   });
 }
 
