@@ -1,5 +1,5 @@
 import { FACILITY_GROUPS, facilityCategory } from './facilityCatalog';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BusFeature, ShoppingFeature } from './types';
 import { SHOPPING_CATEGORIES, categoryOf } from './shoppingData';
 import type { ShoppingCategory } from './shoppingData';
@@ -22,6 +22,7 @@ interface Props {
   locatedStop?: BusFeature;
   onOpenStop: (id: string) => void;
   onFacility: (id: string) => void;
+  onExactMatch?: (id: string) => void;
   mode: 'national' | 'pilot';
   onMode: () => void;
   busy: boolean;
@@ -34,9 +35,37 @@ interface Props {
   municipalFailed: boolean;
   retryMunicipal: () => void;
 }
-export default function MapPanel({ stops, facilities, searchEntries, categories, onCategories, onStop, locatedStop, onOpenStop, onFacility, mode, onMode, busy, onQueryChange, shoppingError, shoppingLoading, retryShopping, selection, onReturnSearch, municipalFailed, retryMunicipal }: Props) {
+// Build in small idle slices. A search always gets the entire current catalog,
+// including when idle callbacks are unavailable or a query arrives early.
+function createStopIndex(stops: BusFeature[]) {
+  const boarding = stops.some(stop => !!stop.properties.boarding_guide);
+  const entries: ReturnType<typeof stopSearchIndex> = [];
+  function append(length: number) {
+    const batch = stops.slice(entries.length, entries.length + length);
+    for (const item of stopSearchIndex(batch, boarding)) entries.push(item);
+  }
+  return {
+    warm() {
+      if (typeof requestIdleCallback !== 'function' || entries.length === stops.length) return;
+      let handle = requestIdleCallback(function fill(deadline) {
+        const start = performance.now();
+        while (entries.length < stops.length && deadline.timeRemaining() > 1 && performance.now() - start < 4) append(64);
+        if (entries.length < stops.length) handle = requestIdleCallback(fill);
+      });
+      return () => cancelIdleCallback(handle);
+    },
+    all() {
+      if (entries.length < stops.length) append(stops.length);
+      return entries;
+    },
+  };
+}
+
+export default function MapPanel({ stops, facilities, searchEntries, categories, onCategories, onStop, locatedStop, onOpenStop, onFacility, onExactMatch, mode, onMode, busy, onQueryChange, shoppingError, shoppingLoading, retryShopping, selection, onReturnSearch, municipalFailed, retryMunicipal }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const [optionsVisited, setOptionsVisited] = useState(false);
   const [query, setQuery] = useState('');
+  const [composing, setComposing] = useState(false);
   const resultQuery = useDeferredValue(query);
   const [resultsOpen, setResultsOpen] = useState(true);
   const [listOpen, setListOpen] = useState(false);
@@ -66,9 +95,19 @@ export default function MapPanel({ stops, facilities, searchEntries, categories,
     }
   }, [locatedStop, resultsOpen]);
   const searching = Boolean(resultTerm);
-  const stopEntries = useMemo(() => searching ? stopSearchIndex(stops) : [], [stops, searching]);
+  const index = useMemo(() => createStopIndex(stops), [stops]);
+  useEffect(() => {
+    if (!busy) return index.warm();
+  }, [index, busy]);
+  const stopEntries = useMemo(() => searching ? index.all() : [], [index, searching]);
   const entries = useMemo(() => searchEntries ?? (searching ? facilitySearchIndex(facilities) : []), [searchEntries, facilities, searching]);
   const matches = useMemo(() => ({ stops: searchStops(resultQuery, stopEntries), facilities: searchFacilities(resultQuery, entries) }), [resultQuery, stopEntries, entries]);
+  // Only the exact, unique name can warm one detail file. Selection always uses the clicked ID.
+  const exactId = showResults && resultsCurrent && !composing && term.length >= 2 && matches.facilities.length === 1
+    && matches.facilities[0][1] === term ? matches.facilities[0][0] : '';
+  useLayoutEffect(() => {
+    if (exactId && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) onExactMatch?.(exactId);
+  }, [exactId, onExactMatch]);
   const changeQuery = (value: string) => { onQueryChange?.(); pendingFocus.current = null; focusOpenStop.current = false; setQuery(value); setResultsOpen(true); setLimits({ facilities: 12, stops: 12 }); };
   const clearQuery = () => { changeQuery(''); document.getElementById('place-search')?.focus(); };
   const byCategory = useMemo(() => {
@@ -91,7 +130,7 @@ export default function MapPanel({ stops, facilities, searchEntries, categories,
     </button>;
   };
   return <aside className={`map-panel${expanded ? ' is-expanded' : ''}${showResults ? ' is-searching' : ''}`} aria-label="地図の検索と表示設定">
-    <div className="search-field"><MapIcon name="search" /><label className="sr-only" htmlFor="place-search">バス停・暮らしの施設を検索</label><input id="place-search" type="search" placeholder="バス停・暮らしの施設を検索" value={query} onChange={e => changeQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && query) { e.stopPropagation(); clearQuery(); } }} autoComplete="off" />{query && <button className="search-clear" aria-label="検索をクリア" onClick={clearQuery}><MapIcon name="close" /></button>}<button className="panel-toggle icon-button" aria-label={expanded ? '表示設定を閉じる' : '表示設定を開く'} aria-expanded={expanded} aria-controls="map-options" onClick={() => { setExpanded(p => !p); if (!expanded) setResultsOpen(false); }}><MapIcon name={expanded ? 'close' : 'layers'} /></button></div>
+    <div className="search-field"><MapIcon name="search" /><label className="sr-only" htmlFor="place-search">バス停・暮らしの施設を検索</label><input id="place-search" type="search" placeholder="バス停・暮らしの施設を検索" value={query} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onChange={e => changeQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && query) { e.stopPropagation(); clearQuery(); } }} autoComplete="off" />{query && <button className="search-clear" aria-label="検索をクリア" onClick={clearQuery}><MapIcon name="close" /></button>}<button className="panel-toggle icon-button" aria-label={expanded ? '表示設定を閉じる' : '表示設定を開く'} aria-expanded={expanded} aria-controls="map-options" onClick={() => { setOptionsVisited(true); setExpanded(p => !p); if (!expanded) setResultsOpen(false); }}><MapIcon name={expanded ? 'close' : 'layers'} /></button></div>
     {municipalFailed && <button className="text-button error-text" onClick={retryMunicipal}>岩国市・光市のデータを再読み込み</button>}
     {shoppingError && <button className="text-button error-text" onClick={retryShopping}>施設を再読み込み</button>}
     {term && !resultsOpen && locatedChoice && <button ref={openStopButton} type="button" className="located-stop-action" onClick={() => onOpenStop(locatedChoice.id)}>
@@ -113,9 +152,9 @@ export default function MapPanel({ stops, facilities, searchEntries, categories,
       <div className="panel-options" id="map-options">
         <section className="category-section"><div className="section-label"><h3 id="facility-list-title">暮らしの施設</h3><span>表示する種類</span></div>
           <p className="helper-text facility-map-note">バス停を選ぶと、周辺の施設が地図に表示されます。</p>
-          <div className="category-groups">{FACILITY_GROUPS.map(group => <details key={group.id}><summary>{group.name}<span>{SHOPPING_CATEGORIES.filter(c => c.group === group.id && categories.includes(c.id)).length}/{SHOPPING_CATEGORIES.filter(c => c.group === group.id).length}種類</span></summary><div className="category-filters">{SHOPPING_CATEGORIES.filter(c => c.group === group.id).map(category => <button key={category.id} aria-pressed={categories.includes(category.id)} onClick={() => onCategories(categories.includes(category.id) ? categories.filter(c => c !== category.id) : [...categories, category.id])}>
+          {optionsVisited && <div className="category-groups">{FACILITY_GROUPS.map(group => <details key={group.id}><summary>{group.name}<span>{SHOPPING_CATEGORIES.filter(c => c.group === group.id && categories.includes(c.id)).length}/{SHOPPING_CATEGORIES.filter(c => c.group === group.id).length}種類</span></summary><div className="category-filters">{SHOPPING_CATEGORIES.filter(c => c.group === group.id).map(category => <button key={category.id} aria-pressed={categories.includes(category.id)} onClick={() => onCategories(categories.includes(category.id) ? categories.filter(c => c !== category.id) : [...categories, category.id])}>
             <span className="category-symbol" style={{ background: category.color }}><FacilityIcon category={category.id} /></span><span>{category.name}<small className="category-count">{byCategory.get(category.id) ?? 0}件</small></span><span className="filter-check" aria-hidden="true">{categories.includes(category.id) ? '✓' : '+'}</span>
-          </button>)}</div></details>)}</div>
+          </button>)}</div></details>)}</div>}
           {shoppingError ? null : shoppingLoading ? <p className="helper-text" role="status">施設を読み込み中…</p> : <button className="list-toggle" aria-expanded={listOpen} onClick={() => setListOpen(p => !p)}>施設一覧 <span>{visibleCount}件 <span aria-hidden="true">{listOpen ? '−' : '+'}</span></span></button>}
           {listOpen && <div className="facility-list">{visible.slice(0, listLimit).map(facilitySearchEntry).map(facilityRow)}{visible.length > listLimit && <button className="more-results" onClick={() => { pendingFocus.current = { section: 'facility-list-title', index: listLimit }; setListLimit(n => n + 24); }}>一覧をさらに表示（残り{visible.length - listLimit}件）</button>}{!visible.length && <p className="helper-text">表示する種類を選んでください。</p>}</div>}
         </section>

@@ -43,8 +43,7 @@ export function searchFacilities(query: string, entries: FacilitySearchEntry[]) 
   return matches.filter(([id,,,,,representative]) => !representative || representative === id || !ids.has(representative));
 }
 
-export function stopSearchIndex(stops: BusFeature[]) {
-  const boardingSearch = stops.some(stop => !!stop.properties.boarding_guide);
+export function stopSearchIndex(stops: BusFeature[], boardingSearch = stops.some(stop => !!stop.properties.boarding_guide)) {
   return stops.map(stop => {
     const p = stop.properties, guide = p.boarding_guide;
     const boardingName = guide?.number ? `${guide.number}のりば` : undefined;

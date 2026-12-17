@@ -70,7 +70,7 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
   const facilityById = useMemo(() => new Map(shopping.features.map(feature => [String(feature.id), feature])), [shopping.features]);
   const pendingFacilityId = requestedFacilityId || (sharedPlace?.kind === 'facility' ? sharedPlace.id : '');
   const fullFacility = facilityById.get(pendingFacilityId);
-  const quickFacility = useFacilityDetail(pendingFacilityId, presentation && !fullFacility);
+  const { feature: quickFacility, prepare } = useFacilityDetail(pendingFacilityId, presentation && !fullFacility);
   const unreachable = useUnreachableStops();
   const [categories, setCategories] = useState<ShoppingCategory[]>(SHOPPING_CATEGORIES.map(c => c.id));
   const [facilitySelection, setFacilitySelection] = useState<{ feature: ShoppingFeature; roadMinutes?: number } | null>(null);
@@ -338,7 +338,7 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
   return <StopSelectionProvider map={map} stops={stops} selected={selected} onSelect={selectStop}
     active={!selectedFacility} browseKey={locateVersion}>
       <StopMarkers map={map} stops={stops} selected={selected} onSelect={selectStop} />
-      <MapPanel selection={String(selectedFacility?.id || selected || located)} stops={stops} facilities={shopping.features} searchEntries={facilitySearch.entries} categories={categories} onCategories={values => { setCategories(values); if (selectedFacility && !values.includes(categoryOf(selectedFacility).id)) closeFacility(); }} onStop={locateStop} locatedStop={!selectedStop && !selectedFacility ? linkedStop : undefined} onOpenStop={selectStop} onFacility={openFacility} mode={mode} busy={!stopsComplete && !failed} onQueryChange={() => setRequestedFacilityId('')} shoppingError={shopping.error} shoppingLoading={shopping.loading} retryShopping={shopping.retry} onMode={changeMode} onReturnSearch={returnToSearch} municipalFailed={municipalFailed} retryMunicipal={() => setAttempt(n => n + 1)} />
+      <MapPanel selection={String(selectedFacility?.id || selected || located)} stops={stops} facilities={shopping.features} searchEntries={facilitySearch.entries} categories={categories} onCategories={values => { setCategories(values); if (selectedFacility && !values.includes(categoryOf(selectedFacility).id)) closeFacility(); }} onStop={locateStop} locatedStop={!selectedStop && !selectedFacility ? linkedStop : undefined} onOpenStop={selectStop} onFacility={openFacility} onExactMatch={presentation && !pendingFacilityId && shopping.loading ? prepare : undefined} mode={mode} busy={!stopsComplete && !failed} onQueryChange={() => setRequestedFacilityId('')} shoppingError={shopping.error} shoppingLoading={shopping.loading} retryShopping={shopping.retry} onMode={changeMode} onReturnSearch={returnToSearch} municipalFailed={municipalFailed} retryMunicipal={() => setAttempt(n => n + 1)} />
       <ShoppingLayer map={map} features={shownFacilities} selected={String(selectedFacility?.id || '')} onSelect={selectFacility} />
       <button className="reset icon-button" onClick={reset} aria-label={presentation || mode === 'national' ? '山口県のバス停全体を表示' : '徒歩圏試作の7地点全体を表示'} title="全体を表示"><MapIcon name="reset" /></button>
       {failed && <button className="data-error" onClick={() => setAttempt(n => n + 1)}>バス停を読み込めませんでした。再読み込み</button>}

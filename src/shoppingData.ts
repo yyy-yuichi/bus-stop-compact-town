@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ShoppingFeature } from './types';
 import { readStartupData, readStartupFacilities } from './startupData';
 import { prepareFacilitiesDuringLoad } from './bakedWalking';
@@ -37,17 +37,52 @@ export function useFacilitySearchData(enabled: boolean) {
   return { entries, loading };
 }
 
+// Keep at most one file from a unique exact match. It is only a hint: the
+// selected ID must still be present in that file or we fetch on demand.
+function requestDetail(id: string) {
+  const controller = new AbortController();
+  const key = facilityDetailKey(id);
+  const data = readStartupData<ShoppingFeature[]>(key, controller.signal, 'high').catch(() => null);
+  return { key, controller, data };
+}
+
 export function useFacilityDetail(id: string, enabled: boolean) {
-  const [request, setRequest] = useState<{ id: string; result: ShoppingFeature[] | null } | null>(null);
-  useEffect(() => {
-    if (!id || !enabled) return;
-    const abort = new AbortController();
-    readStartupData<ShoppingFeature[]>(facilityDetailKey(id), abort.signal, 'high').then(result => {
-      if (!abort.signal.aborted) setRequest({ id, result });
-    }).catch(() => {});
-    return () => abort.abort();
-  }, [id, enabled]);
-  return request?.id === id ? request.result?.find(feature => String(feature.id) === id) : undefined;
+  const [current, setCurrent] = useState<ShoppingFeature>();
+  const hint = useRef<ReturnType<typeof requestDetail> | null>(null);
+  const prepare = useCallback((value: string) => {
+    if (!value || !enabled || id || String(current?.id) === value || hint.current?.key === facilityDetailKey(value)) return;
+    hint.current?.controller.abort();
+    const next = requestDetail(value);
+    hint.current = next;
+    void next.data.then(rows => {
+      if (!rows && hint.current === next) hint.current = null;
+    });
+  }, [enabled, id, current]);
+
+  useEffect(() => () => {
+    hint.current?.controller.abort();
+    hint.current = null;
+  }, []);
+  useLayoutEffect(() => {
+    if (!id || !enabled || String(current?.id) === id) return;
+    const saved = hint.current;
+    hint.current = null;
+    const matches = saved && !saved.controller.signal.aborted && saved.key === facilityDetailKey(id);
+    if (!matches) saved?.controller.abort();
+    let active = matches ? saved : requestDetail(id);
+    const read = async () => {
+      let feature = (await active.data)?.find(row => String(row.id) === id);
+      // A click can race a failed hint. Retry the user's request once in that case.
+      if (!feature && matches && !active.controller.signal.aborted) {
+        active = requestDetail(id);
+        feature = (await active.data)?.find(row => String(row.id) === id);
+      }
+      if (!active.controller.signal.aborted) setCurrent(feature);
+    };
+    void read();
+    return () => active.controller.abort();
+  }, [id, enabled, current]);
+  return { prepare, feature: current && String(current.id) === id ? current : undefined };
 }
 
 export function useShoppingData(enabled = true) {
