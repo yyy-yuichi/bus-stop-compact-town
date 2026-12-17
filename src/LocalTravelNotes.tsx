@@ -1,5 +1,10 @@
 import links from './data/stop-timetable-guides.json';
 
+import options from './data/stop-travel-options.json';
+
+type Place = { name:string; place:string; href:string };
+type Option = { note:string; more:{label:string; href:string}[]; view:Place[]; targets:Place[] };
+
 const medical = (id: string, kind: number) =>
   'https://www.iryou.teikyouseido.mhlw.go.jp/znk-web/juminkanja/S2430/initialize?kikanCd=' + id + '&kikanKbn=' + kind + '&prefCd=35';
 const at = (id: number) => new URL('#kind=national&id=mlit-p11-22-35%3A' + id + '&minutes=15', location.href).href;
@@ -7,10 +12,23 @@ const tab = { target: '_blank', rel: 'noopener noreferrer' };
 
 // Only loaded with RegionalTimetable. Each stop guide is keyed to the original ID, never by name.
 export function LocalTravelNotes({ id, area, name }: { id: string; area: string; name: string }) {
-  const route = id.startsWith('mlit-p11-22-35:') && links.find(x => x.ids.includes(Number(id.split(':')[1])));
-  if (route) return <div className="stop-specific-timetable">
-    <a href={route.url} {...tab}>{route.label} ↗</a>
-    <p>{route.note}</p>
+  const code = id.startsWith('mlit-p11-22-35:') ? id.split(':')[1] : '';
+  const route = code && links.find(x => x.ids.includes(Number(code)));
+  const info: Option | undefined = (options as Record<string, Option>)[code];
+  if (route || info) return <div className="stop-specific-timetable">
+    {route && <><a href={route.url} {...tab}>{route.label} ↗</a><p>{route.note}</p></>}
+    {info?.note && <p>{info.note}</p>}
+    {info?.more.map(item => <a key={item.href} href={item.href} {...tab}>{item.label} ↗</a>)}
+    {!!info?.view.length && <details>
+      <summary className="min-h-11 cursor-pointer py-3 underline underline-offset-2">資料にある「{name}」の位置を見る</summary>
+      <p>実際に乗り降りする位置は現地でお確かめください。ここでは徒歩時間は計算できません。</p>
+      {info.view.map(item => <a key={item.href} href={item.href} {...tab}>{item.name}・{item.place} ↗</a>)}
+    </details>}
+    {!!info?.targets.length && <div className="other-stop-walk">
+      <p><strong>別のバス停の周りを調べる</strong></p>
+      <p>下の停留所を出発して、15分で歩ける範囲を開きます。「{name}」からの徒歩経路ではありません。利用する便が停まるかは時刻表でご確認ください。</p>
+      {info.targets.map(item => <a key={item.href} href={item.href} {...tab}>「{item.name}」から探す<br />{item.place} ↗</a>)}
+    </div>}
   </div>;
   if (area === '上関町') return <details>
     <summary className="min-h-11 cursor-pointer py-3 underline underline-offset-2">食料品の買い物に行くには</summary>

@@ -57,7 +57,7 @@ export default function RegionalTimetable({ stop }: { stop: BusFeature }) {
         <a href="https://www.city.masuda.lg.jp/kurashi_tetsuzuki/kokyokotsu_chushajo/kokyokotsu/4632.html" target="_blank" rel="noopener noreferrer">石見交通の時刻表へ（益田市の案内経由）↗</a></>}
       {local && operator?.startsWith('中国ジェイアール') && stop.properties.routes?.some(r => /防長線|秋吉線/.test(r)) &&
         <a href="https://chugoku-jrbus.co.jp/general/yamaguchi/" target="_blank" rel="noopener noreferrer">JRバス中国・防長線と秋吉線の時刻表 ↗</a>}
-      {local && operator?.startsWith('防長交通') &&
+      {local && !['mlit-p11-22-35:24', 'mlit-p11-22-35:23', 'mlit-p11-22-35:45'].includes(String(stop.id)) && operator?.startsWith('防長交通') &&
         <a href="https://transfer-cloud.navitime.biz/bochobus?feature=timetable" target="_blank" rel="noopener noreferrer">防長交通で「{stop.properties.name}」の時刻を調べる ↗</a>}
       {selected === '上関町' && <>
         <a href="https://www.town.kaminoseki.lg.jp/wp-content/uploads/2025/09/080401kaiseiheizitu1.pdf" target="_blank" rel="noopener noreferrer">町営バス・平日（PDF）↗</a>

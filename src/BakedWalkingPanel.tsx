@@ -204,8 +204,8 @@ function createLegendControl(budget: number, minutes: BakedWalkingMinutes, hasAp
   return control;
 }
 
-// The 2022 positions are unchanged. Only the roads outside the former
-// extraction boundary are supplemented. Import URLs, never the geometry.
+// Preserve the 2022 positions. Include the previous extraction boundary
+// and locally refreshed roads as URLs, never inline geometry.
 const edgeRoads = import.meta.glob('./data/boundary-walk/*.json', { query: '?url&no-inline', import: 'default', eager: true }) as Record<string, string>;
 const incompleteGrades = new Set(['131.64393_34.64015', '131.64599_34.63841', '131.64615_34.64017', '132.1172_33.8346']);
 
@@ -399,7 +399,7 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
     <section className="walking-panel mb-7" aria-labelledby="walk-title">
       <h3 id="walk-title" className="baked-walking-title text-sm font-semibold">徒歩圏</h3>
       {supplement && (id === '132.1061_33.83418' || id === '132.1172_33.8346') && alternatives}
-      {supplement && <p className="helper-text">国の資料の位置から、周辺の道を補って計算しました。今の乗り場や横断場所はご確認ください。{incompleteGrades.has(id) && '一部の道は標高がなく、坂を十分に反映できない場合があります。'}</p>}
+      {supplement && <p className="helper-text">{id === '131.13275_34.02391' ? 'サンデン交通の「沖部」です。ねたろう号の同名の停留所とは位置が違います。' : ''}国の資料の位置から、周辺の道を補って計算しました。今の乗り場や横断場所はご確認ください。{incompleteGrades.has(id) && '一部の道は標高がなく、坂を十分に反映できない場合があります。'}</p>}
       {study && facilityState === 'ready' && <EntranceStudyPanel source={study} candidates={candidates} mode={studyMode} onMode={setStudyMode}
         minutes={minutes} mismatches={studyResult.mismatches} comparison={entranceComparison}
         showFacilityList={!originGuide && !entranceComparison && hasFacilityList} />}
@@ -409,6 +409,7 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
       {!catchment && !entranceOnly ? <>
         <div className="road-unavailable rounded-xl bg-amber-50 p-3 text-sm" role="status">
           <p className="font-semibold">この位置からは徒歩時間を計算できません</p>
+          {import.meta.env.VITE_PRESENTATION_RELEASE === '1' && <p>行き先や、ほかの停留所の案内は、上の「時刻表を確認」から探せます。</p>}
           <details><summary>地図の道につながらない理由</summary><p>{noCatchmentMessage(unreachable?.[id])}</p></details>
         </div>
         {alternatives}

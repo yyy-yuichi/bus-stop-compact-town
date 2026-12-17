@@ -9,7 +9,7 @@ export default function ShoppingLayer({ map, features, selected, onSelect }: {
   map: L.Map | null; features: ShoppingFeature[]; selected: string; onSelect: (feature: ShoppingFeature) => void;
 }) {
   useEffect(() => {
-    if (!map) return;
+    if (!map || !features.length) return;
     const group = L.layerGroup().addTo(map);
     const entries = features.map(feature => {
       const bounds = feature.geometry.type === 'Point'
@@ -20,7 +20,6 @@ export default function ShoppingLayer({ map, features, selected, onSelect }: {
     const activeEntry = entries.find(entry => String(entry.feature.id) === selected);
     let frame = 0;
     const draw = () => {
-      group.clearLayers();
       const view = map.getBounds().pad(0.15);
       const detailed = map.getZoom() >= 13;
       const visible = entries.filter(entry => view.intersects(entry.bounds));
@@ -36,6 +35,8 @@ export default function ShoppingLayer({ map, features, selected, onSelect }: {
         const rect = element.getBoundingClientRect();
         if (rect.width && rect.height) occupied.push({ x: rect.left - canvas.left, y: rect.top - canvas.top, w: rect.width, h: rect.height });
       }
+      // Read panel positions before removing the previous labels and markers.
+      group.clearLayers();
       const collides = (a: {x:number;y:number;w:number;h:number}) => occupied.some(b=>a.x < b.x+b.w+5 && a.x+a.w+5 > b.x && a.y < b.y+b.h+5 && a.y+a.h+5 > b.y);
       let labelsShown = 0;
       const displayed = activeEntry && !visible.includes(activeEntry) ? [...visible, activeEntry] : visible;
