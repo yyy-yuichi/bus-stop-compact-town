@@ -5,7 +5,7 @@ import L from 'leaflet';
 // viewport dimensions. Keep the same padding on resize and on bfcache restore.
 let viewportHeight = 0;
 function measureViewport() { viewportHeight = window.innerHeight; }
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   measureViewport();
   window.addEventListener('resize', measureViewport, true);
   window.addEventListener('pageshow', measureViewport);
