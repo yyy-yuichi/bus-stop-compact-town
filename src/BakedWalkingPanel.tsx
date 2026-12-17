@@ -204,6 +204,11 @@ function createLegendControl(budget: number, minutes: BakedWalkingMinutes, hasAp
   return control;
 }
 
+// The 2022 positions are unchanged. Only the roads outside the former
+// extraction boundary are supplemented. Import URLs, never the geometry.
+const edgeRoads = import.meta.glob('./data/boundary-walk/*.json', { query: '?url&no-inline', import: 'default', eager: true }) as Record<string, string>;
+const incompleteGrades = new Set(['131.64393_34.64015', '131.64599_34.63841', '131.64615_34.64017', '132.1172_33.8346']);
+
 export function useUnreachableStops() {
   const [unreachable, setUnreachable] = useState<Record<string, number | null> | null>(null);
   useEffect(() => {
@@ -272,8 +277,9 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
   const jumpSlot = useContext(FacilityListJumpSlot);
   // Pin the reviewed national inputs separately from the ordinary external road store.
   const pinnedSource = import.meta.env.VITE_ENTRANCE_STUDY === '1' ? entranceInputFor(id, origin) : null;
+  const supplement = edgeRoads[`./data/boundary-walk/${id}.json`];
   const pinnedUrl = pinnedSource ? `${import.meta.env.BASE_URL}data/entrance-walk/${catchmentFile(id)}` : undefined;
-  const { catchment, loading, error: catchmentError, retry: retryCatchment } = useCatchment(id, origin, Object.hasOwn(unreachable ?? {}, id), dataUrl ?? pinnedUrl);
+  const { catchment, loading, error: catchmentError, retry: retryCatchment } = useCatchment(id, origin, Object.hasOwn(unreachable ?? {}, id), dataUrl ?? pinnedUrl ?? supplement);
   const displayed = useMemo(() => catchment ? clipCatchment(catchment, minutes * WALKING_METERS_PER_MINUTE) : null, [catchment, minutes]);
   const approach = displayed?.approach && displayed.approach.cost <= displayed.budget ? displayed.approach : undefined;
   const steepSummary = useMemo(() => displayed ? steepRuns(displayed.segments, displayed.budget) : null, [displayed]);
@@ -308,6 +314,7 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
     const routes = studyResult.candidates.flatMap(candidate => candidate.entranceRoute ? [candidate.entranceRoute] : []);
     return routes.length ? routes : noEntranceRoutes;
   }, [studyResult]);
+  const [nearbyId, setNearbyId] = useState('');
   const [facilityGroup, setFacilityGroup] = useState<FacilityListFilter>('all');
   useEffect(() => { setFacilityGroup('all'); }, [id]);
   const nearbyFallback = !loading && !catchment && !entranceOnly;
@@ -391,6 +398,8 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
     {originGuide}
     <section className="walking-panel mb-7" aria-labelledby="walk-title">
       <h3 id="walk-title" className="baked-walking-title text-sm font-semibold">徒歩圏</h3>
+      {supplement && (id === '132.1061_33.83418' || id === '132.1172_33.8346') && alternatives}
+      {supplement && <p className="helper-text">国の資料の位置から、周辺の道を補って計算しました。今の乗り場や横断場所はご確認ください。{incompleteGrades.has(id) && '一部の道は標高がなく、坂を十分に反映できない場合があります。'}</p>}
       {study && facilityState === 'ready' && <EntranceStudyPanel source={study} candidates={candidates} mode={studyMode} onMode={setStudyMode}
         minutes={minutes} mismatches={studyResult.mismatches} comparison={entranceComparison}
         showFacilityList={!originGuide && !entranceComparison && hasFacilityList} />}
@@ -416,6 +425,10 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
         {!entranceOutside && <BakedFacilityList key={id} candidates={visibleCandidates} group={facilityGroup} onGroup={setFacilityGroup} minutes={minutes} state={facilityState} retry={retryFacilities} onFacility={onFacility} hasExcludedLocations={facilities.some(hasMapLocationIssue)} entranceOnly={entranceOnly} />}
       </>}
     </>}
+    {supplement && catchment && !loading && <details key={id} className="boarding-evidence" onToggle={e => setNearbyId(e.currentTarget.open ? id : '')}>
+      <summary>直線で1km以内の施設も見る（徒歩圏とは別）</summary>
+      {nearbyId === id && <NearbyFacilitiesPanel comparison origin={origin} facilities={facilities} state={facilityState} retry={retryFacilities} onFacility={onFacility} scope={scope} />}
+    </details>}
     {nearbyFallback && <NearbyFacilitiesPanel key={id} origin={origin} facilities={facilities} state={facilityState} retry={retryFacilities} onFacility={onFacility} scope={scope} onMapFacilities={onMapFacilities} />}
     </section>
   </>;

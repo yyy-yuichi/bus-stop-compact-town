@@ -56,7 +56,9 @@ export function applyFacilityPresentation(facilities: ShoppingFeature[], release
       const { way, version, ring } = entry.building;
       const center = original.geometry;
       if (center.type !== 'Point' || (entry.building.area
-            ? original.id !== 'official-kaminoseki-kaikyo' || way !== 435011016 || original.properties.category !== 'food_shop'
+            ? original.properties.category !== 'food_shop' ||
+              !((original.id === 'official-kaminoseki-kaikyo' && way === 435011016) ||
+                (original.id === 'official-hagi-yutori-tamagawa' && way === 572935444 && version === 3))
             : original.properties.category !== 'supermarket') ||
           !Number.isSafeInteger(way) || way <= 0 || !Number.isSafeInteger(version) || version <= 0 ||
           !entry.sources.some(s => s.url === `https://www.openstreetmap.org/way/${way}/history/${version}`) ||

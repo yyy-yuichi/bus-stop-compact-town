@@ -15,7 +15,7 @@ assert.equal(stops.length, original.length + study.hub_points.length);
 assert.equal(JSON.stringify(original), before);
 for (const stop of original) assert.deepEqual(byId.get(String(stop.id)).geometry, stop.geometry);
 assert.equal(stops.filter(s => s.properties.boarding_guide).length, Object.keys(study.guides).length);
-assert.equal(stops.filter(s => s.properties.source_kind === 'municipal' && s.properties.boarding_guide).length, 972);
+assert.equal(stops.filter(s => s.properties.source_kind === 'municipal' && s.properties.boarding_guide).length, 995);
 assert.equal(stops.filter(s => s.properties.boarding_guide?.number).length, 78);
 assert.equal(stops.filter(s => s.properties.boarding_guide?.role === 'alighting').length, 13);
 for (const stop of stops.filter(s => s.properties.source_kind === 'boarding-study')) assert.throws(() => nationalCatchmentId(stop));
@@ -81,4 +81,4 @@ assert.equal(searchPlaces('新山口駅 1のりば', stops, []).stops[0].id, 'no
 assert.equal(byId.get('node/3640500395').properties.boarding_guide.number, '1');
 assert.equal(byId.get('node/3640500394').properties.boarding_guide.summary, '厚狭・小野田方面');
 for (const id of ['node/3640500397','node/3640500396','node/3640475990','node/3204054161']) assert(!byId.has(id), 'Unresolved points are not assigned an official number');
-console.log(`Boarding guide passed: 972 city points, ${study.hub_points.length} independent hub sources; reviewed names, directions, source coordinates, exclusions and sharing.`);
+console.log(`Boarding guide passed: 995 municipal positions, ${study.hub_points.length} independent hub sources; reviewed names, directions, source coordinates, exclusions and sharing.`);
