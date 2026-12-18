@@ -6,6 +6,16 @@ export default function ReviewedOrigins({ stops, road, name, onSelect, nationalI
   nationalId: string; stops: BusFeature[]; road: string; name: string; onSelect: (id: string) => void;
 }) {
   const options = useMemo(() => reviewedOrigins(stops, road, name, nationalId), [stops, road, name, nationalId]);
+  if (nationalId === 'mlit-p11-22-35:230' || nationalId === 'mlit-p11-22-35:231') {
+    const moved = nationalId === 'mlit-p11-22-35:231';
+    return <section className="regional-guide">
+      <h3>萩循環まぁーるバスは店舗前に停まります</h3>
+      <p>{moved ? '国道沿いの「アトラス萩店前」は2025年5月19日に廃止されました。' : 'この印は、国の資料に載る防長交通の「アトラス萩店」です。'}
+        ここでの徒歩時間は国道沿いからの試算です。歩道と店へ向かう道が地図上でつながっておらず、遠回りになる場合があります。</p>
+      <a href="https://www.city.hagi.lg.jp/soshiki/49/h64591.html" target="_blank" rel="noopener noreferrer">萩市の移設案内と位置図 ↗</a>
+      <a href="https://www.city.hagi.lg.jp/soshiki/49/1658.html" target="_blank" rel="noopener noreferrer">萩循環まぁーるバスの時刻表（西回り W40・東回り E46）↗</a>
+    </section>;
+  }
   if (nationalId === 'mlit-p11-22-35:24') return <section className="regional-guide">
     <h3>「うおなの郷」で時刻をご確認ください</h3>
     <p>国の資料の位置は移転前のものです。阿武町の奈古〜宇田郷地区の時刻表には「うおなの郷」と載っています。現在の位置からの徒歩時間は未確認です。</p>

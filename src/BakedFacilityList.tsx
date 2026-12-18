@@ -32,6 +32,7 @@ export default function BakedFacilityList({ candidates, group, onGroup, minutes,
   entranceOnly?: boolean;
 }) {
   const [limit, setLimit] = useState(12);
+  const [pacePreview, setPacePreview] = useState(false);
   const nextFocus = useRef('');
   useEffect(() => { setLimit(12); }, [group, minutes]);
   useEffect(() => {
@@ -69,6 +70,11 @@ export default function BakedFacilityList({ candidates, group, onGroup, minutes,
       {group === 'supermarket' ? 'すべての買い物候補を表示' : `食品スーパーに絞る（${supermarketCount}件）`}
     </button>}
     {filtered.some(candidate => !candidate.entranceRoute) && <p className="helper-text">「近くの道路まで」の時間は、施設の入口までの区間を含みません。</p>}
+    {!entranceOnly && <details className="boarding-evidence" onToggle={e => setPacePreview(e.currentTarget.open)}>
+      <summary>ゆっくり歩く場合と、自宅からの道</summary>
+      <p>「近くの道路まで」の候補に、時速3kmで歩く場合の目安を併記します。地図の線と候補は時速4kmを基準にしたままです。</p>
+      <p>自宅側は、乗るバス停を選び、自宅の近くまで線が延びているかを見ます。実際の乗り場や横断場所、自宅からそこまでの時間は別に確かめてください。</p>
+    </details>}
     {filtered.length ? filtered.slice(0, limit).map(({ facility, meters, entranceRoute }) => {
       const category = categoryOf(facility);
       const summary = walkingTimeSummary(meters, entranceRoute);
@@ -82,13 +88,15 @@ export default function BakedFacilityList({ candidates, group, onGroup, minutes,
           {facility.properties.guide_review?.shared_destination && <small>{facility.properties.guide_review.shared_destination.kind === 'scoped_park_place' ? '同じ公園の概略案内：' : '現在の来訪先：'}{facility.properties.guide_review.shared_destination.display_name ?? facility.properties.guide_review.shared_destination.expected.name}</small>}
           {!facility.properties.guide_review?.shared_destination && facility.properties.guide_review?.decision === 'ready' && facility.properties.guide_review.display.type !== facility.properties.name && <small>今回の案内：{facility.properties.guide_review.display.type}</small>}
           <small>{category.name}{facility.properties.classification_review?.status === 'pending' ? ' · 情報確認中' : ''}</small>
-          <small id={descriptionId} className="font-semibold">{summary}</small>
+          <small id={descriptionId} className="font-semibold">{summary}
+            {pacePreview && !entranceOnly && !entranceRoute && <span className="block">同じ地点まで時速3kmなら約{Math.max(1, Math.ceil(meters / 50))}分{meters > minutes * 50 ? `（${minutes}分を超えます）` : ''}</span>}
+          </small>
         </span>
         <span className="row-arrow" aria-hidden="true">›</span>
       </button>;
     }) : <div className="mt-4 space-y-2 text-sm leading-relaxed">
       <p>{group === 'all' ? `徒歩${minutes}分の範囲を計算しました。地図に登録された施設のうち、徒歩${minutes}分圏の候補は0件です。` : `地図に登録された施設のうち、徒歩${minutes}分圏の「${label}」候補は0件です。`}</p>
-      <p className="text-stone-600">未登録の施設や、道路データで経路を計算できない施設は一覧に出ません。実際には近くに施設がある場合もあります。</p>
+      <p className="text-stone-600">未登録の施設や、位置を確認できない施設、道路データで経路を計算できない施設は一覧に出ません。実際には近くに施設がある場合もあります。</p>
       {minutes < 15 && <p>時間を広げて探せます。</p>}
     </div>}
     {filtered.length > limit && <button className="mt-3 min-h-11 w-full rounded-xl border border-stone-300 bg-white text-sm font-semibold" onClick={() => { nextFocus.current = `baked-facility-${filtered[limit].facility.id}`; setLimit(n => n + 12); }}>さらに{Math.min(12, filtered.length - limit)}件を表示</button>}

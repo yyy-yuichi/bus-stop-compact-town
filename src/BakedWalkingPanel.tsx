@@ -12,6 +12,7 @@ import type { FacilityListFilter } from './BakedFacilityList';
 import NearbyFacilitiesPanel from './NearbyFacilitiesPanel';
 import { hasMapLocationIssue } from './facilityMapLocation';
 import { applyEntranceStudy, displayStudyMinutes, entranceInputFor, entranceRouteWithin, entranceStudyFor } from './entranceRouteStudy';
+import { linkedEntranceStudy } from './linkedEntranceStudy';
 import type { EntranceStudyMode, EntranceRoute } from './entranceRouteStudy';
 import EntranceStudyPanel from './EntranceStudyPanel';
 import FacilityListJump, { FacilityListJumpSlot } from './FacilityListJump';
@@ -261,8 +262,9 @@ function useCatchment(id: string, origin: Coordinate, knownUnreachable: boolean,
   return { ...current, retry: () => setAttempt(n => n + 1) };
 }
 
-export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachable, focused, facilities, facilityState, retryFacilities, onFacility, minutes, scope, onMapFacilities, onEntranceRoutes, originGuide, alternatives }: {
+export default function BakedWalkingPanel({ map, id, catalogStopId = id, origin, dataUrl, unreachable, focused, facilities, facilityState, retryFacilities, onFacility, minutes, scope, onMapFacilities, onEntranceRoutes, originGuide, alternatives }: {
   map: L.Map | null; id: string; origin: Coordinate;
+  catalogStopId?: string;
   dataUrl?: string;
   unreachable: Record<string, number | null> | null;
   focused: boolean;
@@ -285,7 +287,9 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
   const steepSummary = useMemo(() => displayed ? steepRuns(displayed.segments, displayed.budget) : null, [displayed]);
   const preparedFacilities = useMemo(() => prepareFacilities(facilities), [facilities]);
   const candidates = useMemo(() => catchment && facilityState === 'ready' ? bakedFacilityCandidates(catchment, preparedFacilities) : [], [catchment, preparedFacilities, facilityState]);
-  const study = useMemo(() => import.meta.env.VITE_ENTRANCE_STUDY === '1' && catchment ? entranceStudyFor(catchment) : null, [catchment]);
+  const study = useMemo(() => import.meta.env.VITE_ENTRANCE_STUDY === '1' && catchment
+    ? entranceStudyFor(catchment) ?? linkedEntranceStudy(catchment, origin, candidates, catalogStopId) : null,
+    [catchment, origin, candidates, catalogStopId]);
   const [studyMode, setStudyMode] = useState<EntranceStudyMode>('confirmed');
   useEffect(() => { setStudyMode('confirmed'); }, [id]);
   const reviewedEntrance = useMemo(() => facilityState === 'ready'
@@ -414,6 +418,7 @@ export default function BakedWalkingPanel({ map, id, origin, dataUrl, unreachabl
         </div>
         {alternatives}
       </> : <>
+        {(id === '131.40382_34.40861' || id === '131.40394_34.4086') && alternatives}
         {entranceOnly && <div className="mt-5 rounded-xl bg-amber-50 p-4 text-sm" role="status">
           {entranceOutside
             ? <>

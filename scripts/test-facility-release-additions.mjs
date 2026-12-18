@@ -19,7 +19,7 @@ const result = applyFacilityGuidance(applyFacilityContacts(applyReleaseTemporary
 const ids = new Map(result.map(f => [f.id, f]));
 const presented = applyFacilityPresentation(result, additions);
 const changes = new Map(additions.presentation.map(row => [row.id, row]));
-assert.equal(changes.size, 35);
+assert.equal(changes.size, 37);
 assert.equal(changes.get('official-hagi-yutori-tamagawa').building.way,572935444);
 assert.equal(changes.get('official-hagi-yutori-tamagawa').expected.category,'food_shop');
 assert.deepEqual(presented.map(f => f.id), result.map(f => f.id));
@@ -40,7 +40,17 @@ for (const f of presented) {
 }
 const find = query => searchPlaces(query, [], presented).facilities;
 const buildings = additions.presentation.filter(x=>x.building);
-assert.equal(buildings.length,8);
+assert.equal(buildings.length,9);
+const oldAtlas = presented.find(f=>f.id==='osm-way-561529898');
+const newAtlas = presented.find(f=>f.id==='official-mrk09-atlas-hagi');
+assert.equal(oldAtlas.properties.guide_review.location, 'old_point');
+assert.equal(isFacilityWalkingCandidate(oldAtlas), false);
+assert.equal(isFacilityWalkingCandidate(newAtlas), true);
+assert.equal(changes.get(newAtlas.id).building.way,1366110208);
+assert.equal(newAtlas.properties.address,'山口県萩市土原420番地');
+assert.equal(oldAtlas.properties.release_presentation.related.id, newAtlas.id);
+assert.deepEqual(find('アトラス萩').filter(f=>categoryOf(f).id==='supermarket').map(f=>f.id), [newAtlas.id]);
+assert(find('アトラス萩').some(f=>f.id==='official-dondon-1380'));
 for(const row of buildings) {
   assert(find(row.name).some(f=>f.id===row.id));
   assert(find(row.expected.name).some(f=>f.id===row.id));

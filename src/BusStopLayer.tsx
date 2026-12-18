@@ -365,7 +365,7 @@ export default function BusStopLayer({ map, onSelectionChange }: { map: L.Map | 
             {selectedStop.properties.source_kind === 'municipal' && <MunicipalStopPanel map={map} stop={selectedStop} stops={stops} unreachable={unreachable} active={!selectedFacility} onStop={selectStop} />}
           </>
           : mode === 'national'
-          ? <BakedWalkingPanel alternatives={<ReviewedOrigins nationalId={selected} stops={stops} road={nationalCatchmentId(selectedStop)}
+          ? <BakedWalkingPanel catalogStopId={selected} alternatives={<ReviewedOrigins nationalId={selected} stops={stops} road={nationalCatchmentId(selectedStop)}
               name={selectedStop.properties.name || ''} onSelect={to => {
                 selectStop(to);
                 setSwitchFrom({ from: selected, to });

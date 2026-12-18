@@ -11,14 +11,14 @@ const at = (id: number) => new URL('#kind=national&id=mlit-p11-22-35%3A' + id + 
 const tab = { target: '_blank', rel: 'noopener noreferrer' };
 
 // Only loaded with RegionalTimetable. Each stop guide is keyed to the original ID, never by name.
-export function LocalTravelNotes({ id, area, name }: { id: string; area: string; name: string }) {
+export function LocalTravelNotes({ id, area, name, alreadyShown }: { id: string; area: string; name: string; alreadyShown?: string }) {
   const code = id.startsWith('mlit-p11-22-35:') ? id.split(':')[1] : '';
   const route = code && links.find(x => x.ids.includes(Number(code)));
   const info: Option | undefined = (options as Record<string, Option>)[code];
   if (route || info) return <div className="stop-specific-timetable">
     {route && <><a href={route.url} {...tab}>{route.label} ↗</a><p>{route.note}</p></>}
     {info?.note && <p>{info.note}</p>}
-    {info?.more.map(item => <a key={item.href} href={item.href} {...tab}>{item.label} ↗</a>)}
+    {info?.more.filter(item => item.href !== alreadyShown).map(item => <a key={item.href} href={item.href} {...tab}>{item.label} ↗</a>)}
     {!!info?.view.length && <details>
       <summary className="min-h-11 cursor-pointer py-3 underline underline-offset-2">資料にある「{name}」の位置を見る</summary>
       <p>実際に乗り降りする位置は現地でお確かめください。ここでは徒歩時間は計算できません。</p>
@@ -29,6 +29,10 @@ export function LocalTravelNotes({ id, area, name }: { id: string; area: string;
       <p>下の停留所を出発して、15分で歩ける範囲を開きます。「{name}」からの徒歩経路ではありません。利用する便が停まるかは時刻表でご確認ください。</p>
       {info.targets.map(item => <a key={item.href} href={item.href} {...tab}>「{item.name}」から探す<br />{item.place} ↗</a>)}
     </div>}
+  </div>;
+  if (area === '美祢市' && ['1476', '1529', '2112'].includes(code)) return <div className="stop-specific-timetable">
+    <a href="https://www2.city.mine.lg.jp/material/files/group/7/6sanden.pdf" {...tab}>サンデン交通・下関駅〜美祢駅線の時刻表（PDF）↗</a>
+    <p>美祢駅方面は1ページ、下関駅方面は2ページです。美祢駅では②のりばを使います。</p>
   </div>;
   if (area === '上関町') return <details>
     <summary className="min-h-11 cursor-pointer py-3 underline underline-offset-2">食料品の買い物に行くには</summary>
@@ -41,7 +45,7 @@ export function LocalTravelNotes({ id, area, name }: { id: string; area: string;
   if (area !== '阿武町') return null;
   if (['福賀小前', '宇田地', '福田'].includes(name)) return <details>
     <summary className="min-h-11 cursor-pointer py-3 underline underline-offset-2">福賀診療所に行くには</summary>
-    <p>平日朝夕の「ふくすけ定期便」と予約が必要な便があります。町の案内では、定期便の乗車場所は以前の町営バス福賀線と同じです。</p>
+    <p>町の案内では、定期便の乗車場所は以前の町営バス福賀線と同じです。受診時間に合う便と、帰りの便をそれぞれご確認ください。</p>
     <a href="https://www.town.abu.lg.jp/wp/wp-content/uploads/2026/01/6871fb81eb8d1e829e5665df31992d42.pdf#page=13" {...tab}>阿武町・定期便の乗車場所（PDF）↗</a>
     <p>診療所の案内では「福賀小学校前」から徒歩1分です。地図の計算とは別の案内です。現在の運行日と停留所は町の時刻表でご確認ください。</p>
     <a href={medical('2356404950', 2)} {...tab}>医療情報ネット・福賀診療所 ↗</a>

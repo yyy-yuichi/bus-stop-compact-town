@@ -3,6 +3,9 @@ import { detailText } from './facilityDetails.ts';
 import { facilityAvailable } from './facilityFreshness.ts';
 import { facilityVisitExclusionLabel, mapLocationLabel } from './facilityMapLocation.ts';
 import { auditLabel } from './facilityAudit.ts';
+import { municipalityName, stopReading } from './stopReadings.ts';
+import { boardingTitle } from './boardingGuide.ts';
+import { choiceText } from './stopChoiceModel.ts';
 import type { ShoppingCategory } from './facilityCatalog.ts';
 import type { BusFeature, ShoppingFeature } from './types';
 
@@ -43,7 +46,7 @@ export function searchFacilities(query: string, entries: FacilitySearchEntry[]) 
   return matches.filter(([id,,,,,representative]) => !representative || representative === id || !ids.has(representative));
 }
 
-export type StopTextCache = WeakMap<BusFeature, { name: string; title: string; text: string }>;
+export type StopTextCache = WeakMap<BusFeature, { name: string; title: string; text: string; reading: string }>;
 
 export function stopSearchIndex(stops: BusFeature[], boardingSearch = stops.some(stop => !!stop.properties.boarding_guide), cache?: StopTextCache) {
   return stops.map(stop => {
@@ -53,21 +56,61 @@ export function stopSearchIndex(stops: BusFeature[], boardingSearch = stops.some
     if (saved) return { stop, boardingSearch, ...saved };
     const p = stop.properties, guide = p.boarding_guide;
     const boardingName = guide?.number ? `${guide.number}のりば` : undefined;
-    const name = searchable([guide?.stop_name || p['name:ja'] || p.name]);
-    const fields = { name, title: name + (boardingName ?? ''), text:
-      searchable([guide?.stop_name, p['name:ja'], p.name, p.operator, p.city, boardingName, guide?.summary]) };
+    const rawName = guide?.stop_name || p['name:ja'] || p.name || '';
+    const name = searchable([rawName]);
+    const reading = !guide?.stop_name && 'name:ja-Hira' in p && typeof p['name:ja-Hira'] === 'string'
+      ? searchable([p['name:ja-Hira']]) : stopReading(rawName);
+    const text = searchable([guide?.stop_name, p['name:ja'], p.name, p.operator, p.city, boardingName, guide?.summary]);
+    const fields = { name, title: name + (boardingName ?? ''), reading, text: reading ? text + ' ' + reading : text };
     cache?.set(stop, fields);
     return { stop, boardingSearch, ...fields };
   });
 }
 
-export function searchStops(query: string, entries: ReturnType<typeof stopSearchIndex>) {
-  const terms = termsOf(query);
-  if (!terms.length) return [];
+export const hasMunicipality = (query: string) => termsOf(query).some(municipalityName);
+
+// Only format visible rows. Same title, municipality and operator can still
+// refer to distinct stops. Use a dated source route, never an inferred direction.
+export function stopSearchRows(stops: BusFeature[], areas?: Record<string, string>) {
+  const names = new Set<string>();
+  const labels = new Set<string>();
+  const repeated = new Set<string>();
+  const rows = stops.map(stop => {
+    const choice = choiceText(stop);
+    const city = areas?.[choice.id] || stop.properties.city;
+    // Put the distinction (operator) before the shared source, preserving
+    // the source's own wording for historical operators and service changes.
+    const prefix = choice.source + ' · ';
+    const detail = stop.properties.source_kind === 'national' && choice.originLabel.startsWith(prefix)
+      ? choice.originLabel.slice(prefix.length) + ' · ' + choice.source : choice.originLabel;
+    const label = city && !choice.source.startsWith(city) ? `${city} · ${detail}` : detail;
+    const title = boardingTitle(stop);
+    const key = title + '\n' + label;
+    names.add(title);
+    if (labels.has(key)) repeated.add(key);
+    labels.add(key);
+    return { stop, title, label, key };
+  });
+  const stopRows = rows.map(({ stop, title, label, key }) => {
+    const p = stop.properties;
+    const route = p.source_kind === 'national' && repeated.has(key) && p.routes?.[0]?.split(',', 1)[0];
+    return { stop, title, label, route: route ? `${p.source_year}年度の路線例　${route}` : undefined };
+  });
+  return { stopRows, duplicateNames: names.size < rows.length };
+}
+
+export function searchStops(query: string, entries: ReturnType<typeof stopSearchIndex>, areas?: Record<string, string>) {
+  const tokens = termsOf(query);
+  if (!tokens.length) return [];
+  const cityIndex = areas ? tokens.findIndex(term => municipalityName(term)) : -1;
+  const city = cityIndex < 0 ? undefined : municipalityName(tokens[cityIndex]);
+  const terms = city ? tokens.filter((_, i) => i !== cityIndex) : tokens;
   const joined = terms.join('');
-  return entries.filter(entry => terms.every(term => entry.text.includes(term))).map(entry => {
-    const { stop, boardingSearch, name, title } = entry;
-    const rank = boardingSearch ? (name === joined || title === joined ? 4 : terms.every(term => title.includes(term)) ? 2 : 0) + Number(!!stop.properties.boarding_guide) : 0;
+  return entries.filter(entry => (!city || (areas?.[String(entry.stop.id)] ?? entry.stop.properties.city) === city)
+    && terms.every(term => entry.text.includes(term))).map(entry => {
+    const { stop, boardingSearch, name, title, reading } = entry;
+    const exact = joined && (name === joined || title === joined || reading === joined);
+    const rank = boardingSearch ? (exact ? 4 : terms.every(term => title.includes(term) || reading.includes(term)) ? 2 : 0) + Number(!!stop.properties.boarding_guide) : 0;
     return { stop, rank };
   }).sort((a, b) => b.rank - a.rank).map(item => item.stop);
 }

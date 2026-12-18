@@ -1,4 +1,5 @@
 import type { BusFeature } from './types';
+import { fukugaService } from './fukugaService.ts';
 
 export type StopChoiceKind = 'overlap' | 'related';
 
@@ -62,8 +63,11 @@ export function choiceText(stop: BusFeature) {
   const bracket = direction.indexOf('（');
   const headline = bracket > 0 && direction.slice(0, bracket).includes('方面')
     ? direction.slice(0, bracket) : direction;
+  const operator = fukugaService(stop)
+    ? `2022年度の運行者欄 ${stop.properties.operator} · 福賀方面は町の「ふくすけ定期便」を確認`
+    : stop.properties.operator?.match(/[市町]$/) ? `運行者欄 ${stop.properties.operator}` : stop.properties.operator;
   const originLabel = stop.properties.source_kind === 'national'
-    ? [source, stop.properties.operator?.match(/[市町]$/) ? `運行者欄 ${stop.properties.operator}` : stop.properties.operator].filter(Boolean).join(' · ')
+    ? [source, operator].filter(Boolean).join(' · ')
     : [guide?.summary, source, !guide ? stop.properties.operator : undefined].filter(Boolean).join(' · ');
   return {
     id: stopId(stop), name: stopName(stop), direction, headline, originLabel,

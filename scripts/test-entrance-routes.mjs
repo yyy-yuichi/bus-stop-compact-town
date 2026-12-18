@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import { linkedEntranceStudy } from '../src/linkedEntranceStudy.ts';
 import { entranceInputFor, entranceStudyFor, applyEntranceStudy, displayStudyMinutes, entranceRouteWithin } from '../src/entranceRouteStudy.ts';
 import { parseCatchment, prepareFacilities, bakedFacilityCandidates, WALKING_METERS_PER_MINUTE } from '../src/bakedWalking.ts';
 import { applyFacilityCurrent } from '../src/facilityFreshness.ts';
@@ -58,3 +60,66 @@ for (const [id, origin] of Object.entries(source.origins)) {
 assert.equal(pairs, 26); assert.equal(indoor, 4); assert.equal(provisional, 1);
 assert.deepEqual(counts, [4, 19, 26]);
 console.log(JSON.stringify({ nationalPins: selected, otherNationalPinsRejected: outside, origins: Object.keys(source.origins).length, pairs, indoor, provisional, counts }));
+
+// Only a directed final road edge with an identical join can reuse an entrance trace.
+// For offline tests replay the reviewed national edge with its recorded endpoint costs.
+// Pass the public walk file directory as argv[2] to check the complete public roads.
+const linked = read('src/data/boarding-entrance-links.json');
+const board = read('src/data/boarding-walk-study/index.json').stops;
+const linkedCounts = [0, 0, 0];
+const checked = new Set();
+for (const link of linked) {
+  const donor = source.origins[link.source].pairs.find(p => p.facilityId === link.facilityId);
+  assert.equal(createHash('sha256').update(JSON.stringify(donor.primary.points)).digest('hex'),link.pointsSha256);
+  assert.deepEqual(donor.currentRoadPoint, link.roadPoint);
+  assert.deepEqual(donor.primary.points[0],link.roadPoint);
+  assert.deepEqual(donor.primary.points.at(-1),link.entrance);
+  const raw = parseCatchment(read('public/data/entrance-walk/'+link.source+'.json'));
+  const edge = raw.segments.find(s => JSON.stringify(s.d1<s.d2?[s.a,s.b]:[s.b,s.a])===JSON.stringify(link.incoming));
+  assert(edge && !edge.steps);
+  assert((edge.d1<edge.d2?edge.grade:-edge.grade)===link.gradeAlongRoad);
+  assert(Math.min(edge.d1,edge.d2)<donor.currentMeters && donor.currentMeters<=Math.max(edge.d1,edge.d2));
+  for (const stop of link.stops) {
+    const [d1,d2] = edge.d1<edge.d2?stop.cost:[...stop.cost].reverse();
+    const c = !stop.rows ? parseCatchment(read('src/data/boarding-walk-study/'+board[stop.id].file))
+      : process.argv[2] ? parseCatchment(read(process.argv[2]+'/'+stop.id+'.json'))
+      : {stopId:stop.id, origin:stop.origin, budget:1000, segments:[{...edge,d1,d2}]};
+    assert.equal(c.stopId,stop.id);
+    assert.deepEqual(c.origin,stop.origin);
+    const candidates = bakedFacilityCandidates(c,prepared);
+    const originsToCheck = stop.rows ? stop.rows.map(n=>catalog.find(f=>f.properties.source_row===n))
+      : [{id:stop.id,geometry:{coordinates:board[stop.id].origin}}];
+    for (const {id,geometry} of originsToCheck) {
+      assert(!checked.has(id)); checked.add(id);
+      const o = geometry.coordinates;
+      assert.deepEqual(o,stop.registered??stop.origin);
+      const study = linkedEntranceStudy(c,o,candidates,id);
+      assert(study,id);
+      const result = applyEntranceStudy(candidates,study,'confirmed');
+      assert.deepEqual(result.mismatches,[]);
+      const active = result.candidates.filter(x=>x.entranceRoute);
+      assert.equal(active.length,1);
+      const route = active[0].entranceRoute;
+      assert.deepEqual(route.points,donor.primary.points);
+      assert.equal(route.startMeters,stop.roadMeters);
+      assert.equal(route.meters,stop.roadMeters+(donor.primary.meters-donor.primary.startMeters));
+      for (const [j,mins] of [5,10,15].entries()) {
+        const budget = mins*WALKING_METERS_PER_MINUTE;
+        if (route.meters<=budget) linkedCounts[j]++;
+        assert.equal(displayStudyMinutes(route.meters)<=mins,route.meters<=budget);
+        if (budget<route.meters) assert.notDeepEqual(entranceRouteWithin(route,budget).at(-1),link.entrance);
+      }
+      assert.equal(linkedEntranceStudy(c,o,candidates,'other:'+id),null);
+      assert.equal(linkedEntranceStudy(c,[o[0]+1e-10,o[1]],candidates,id),null);
+      assert.equal(linkedEntranceStudy({...c,origin:[c.origin[0],c.origin[1]+1e-10]},o,candidates,id),null);
+      assert.equal(linkedEntranceStudy({...c,segments:[{...edge,d1:d2,d2:d1}]},o,candidates,id),null);
+      assert.equal(linkedEntranceStudy(c,o,[],id),null);
+      const candidate = candidates.find(x=>x.facility.id===link.facilityId);
+      assert.equal(linkedEntranceStudy(c,o,[{...candidate,roadPoint:[link.roadPoint[0]+1e-10,link.roadPoint[1]]}],id),null);
+      assert.equal(linkedEntranceStudy(c,o,[{...candidate,meters:candidate.meters+1}],id),null);
+    }
+  }
+}
+assert.equal(checked.size,34);
+assert.deepEqual(linkedCounts,[2,6,26]);
+console.log(JSON.stringify({linkedRegistrations:checked.size, within:linkedCounts, over15:checked.size-linkedCounts[2]}));

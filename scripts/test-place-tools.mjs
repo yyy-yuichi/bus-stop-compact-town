@@ -2,10 +2,10 @@ import { openingHours, phoneHref, detailText } from '../src/facilityDetails.ts';
 import { SHOPPING_CATEGORIES } from '../src/facilityCatalog.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { searchPlaces, searchStops, stopSearchIndex } from '../src/placeSearch.ts';
+import { searchPlaces, searchStops, stopSearchIndex, stopSearchRows } from '../src/placeSearch.ts';
 import { placeLink, readPlaceLink } from '../src/placeLink.ts';
 import { facilityIconMarkup } from '../src/facilityIcons.ts';
-import { municipalCatalog } from '../src/stopCatalog.ts';
+import { municipalCatalog, nationalCatalog } from '../src/stopCatalog.ts';
 
 const read = name => JSON.parse(fs.readFileSync(`public/data/${name}`, 'utf8'));
 const stops = read('review-national.geojson').features;
@@ -30,6 +30,48 @@ const changed = { ...sample[1], properties: { name: '別の駅' } };
 assert.deepEqual(searchStops('光駅', stopSearchIndex([changed], true, cache)), []);
 const facilities = read('shopping.geojson').features;
 const municipal = municipalCatalog(read('review-stops.geojson'), read('review-routes.json'));
+// A reading must find the same operators as the written name, not merge
+// four records at one location or silently choose an operator.
+const areas = JSON.parse(fs.readFileSync('src/data/stop-municipalities.json', 'utf8'));
+const nationalRows = nationalCatalog(read('review-national.geojson')).features;
+const indexed = stopSearchIndex(nationalRows, true);
+const searchIds = query => searchStops(query, indexed, areas).map(s => s.id);
+const mine = searchIds('美祢駅');
+assert.equal(mine.length, 4);
+for (const query of ['みねえき', 'ミネエキ', 'ﾐﾈｴｷ', 'みねし みねえき', '美祢市　ミネエキ']) {
+  assert.deepEqual(searchIds(query), mine, query);
+}
+assert.deepEqual(searchIds('みねえき サンデン'), ['mlit-p11-22-35:1476']);
+assert.deepEqual(searchIds('山口市 みねえき'), []);
+const { duplicateNames, stopRows } = stopSearchRows(searchStops('みねえき', indexed), areas);
+assert(duplicateNames);
+assert.equal(new Set(stopRows.map(row => row.label)).size, 4);
+assert(stopRows.every(row => row.label.includes('美祢市') && row.label.includes(row.stop.properties.operator)));
+const allRows = stopSearchRows(nationalRows, areas).stopRows;
+assert.equal(new Set(allRows.map(row => [row.title, row.label, row.route].join(' '))).size, nationalRows.length,
+  'National search results should distinguish even equal names in the same city with the same operator');
+assert.deepEqual(searchStops('ひかりえき', batched), searchStops('光駅', batched));
+const tagged = { id: 'osm', properties: { name: '紅葉橋', 'name:ja-Hira': 'もみじばし' } };
+assert.deepEqual(searchStops('モミジバシ', stopSearchIndex([tagged])), [tagged]);
+assert.deepEqual(searchStops('もみじばし', stopSearchIndex([{ properties: { name: '紅葉橋' } }])), []);
+const municipalitySamples = [
+  ['しものせきし', '下関市', 'こっといえき'], ['うべし', '宇部市', 'うべしんかわえき'],
+  ['やまぐちし', '山口市', 'しんやまぐちえき'], ['はぎし', '萩市', 'こしがはまえきまえ'],
+  ['ほうふし', '防府市', 'ほうふえき'], ['くだまつし', '下松市', 'くだまつえきまえ'],
+  ['いわくにし', '岩国市', 'いわくにえき'], ['ひかりし', '光市', 'ひかりえき'],
+  ['ながとし', '長門市', 'ながとしえき'], ['やないし', '柳井市', 'やないえきまえ'],
+  ['みねし', '美祢市', 'あきよしだい'], ['しゅうなんし', '周南市', 'とくやまえき'],
+  ['さんようおのだし', '山陽小野田市', 'あさえき'], ['すおうおおしまちょう', '周防大島町', 'すおうおおしまちょうたちばなちょうしゃまえ'],
+  ['わきちょう', '和木町', 'わきえき'], ['かみのせきちょう', '上関町', 'かみのせき'],
+  ['たぶせちょう', '田布施町', 'たぶせえきまえ'], ['ひらおちょう', '平生町', 'ひらお'],
+  ['あぶちょう', '阿武町', 'なごえきまえ'],
+];
+assert.deepEqual(new Set(municipalitySamples.map(([, city]) => city)), new Set(Object.values(areas)));
+for (const [kana, city, stop] of municipalitySamples) {
+  const ids = searchIds(kana + ' ' + stop);
+  assert(ids.length && ids.every(id => areas[id] === city), city + ' ' + stop);
+  assert.deepEqual(searchIds(kana), stops.filter(s => areas[s.id] === city).map(s => s.id), city);
+}
 assert.equal(searchPlaces('岩国市', municipal, []).stops.length, 800);
 assert.equal(searchPlaces('光市', municipal, []).stops.length, 172);
 assert(searchPlaces('光市 あさえ', municipal, []).stops.length === 0, 'Kanji readings must not be invented');

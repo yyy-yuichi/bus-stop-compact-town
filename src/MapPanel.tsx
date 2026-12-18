@@ -5,9 +5,8 @@ import { SHOPPING_CATEGORIES, categoryOf } from './shoppingData';
 import type { ShoppingCategory } from './shoppingData';
 import MapIcon from './MapIcon';
 import FacilityIcon from './FacilityIcon';
-import { facilitySearchEntry, facilitySearchIndex, searchFacilities, searchStops, stopSearchIndex } from './placeSearch';
+import { facilitySearchEntry, facilitySearchIndex, hasMunicipality, searchFacilities, searchStops, stopSearchIndex, stopSearchRows } from './placeSearch';
 import type { FacilitySearchEntry, StopTextCache } from './placeSearch';
-import { boardingTitle } from './boardingGuide';
 import { choiceText, stopId } from './stopChoiceModel';
 
 const presentation = import.meta.env.VITE_PRESENTATION_RELEASE === '1';
@@ -119,10 +118,22 @@ export default function MapPanel({ stops, facilities, searchEntries, categories,
   const index = useMemo(() => createStopIndex(stops, cache), [stops, cache]);
   useEffect(() => index.warm(), [index]);
   const stopEntries = useMemo(() => searching ? index.all() : [], [index, searching]);
+  // Share the timetable's ID lookup. Don't fetch it on map load, or block
+  // a name search while the municipality labels are still arriving.
+  const [areas, setAreas] = useState<Record<string, string> | null | false>(null);
+  const cityQuery = searching && mode === 'national' && hasMunicipality(resultQuery);
+  const filterAreas = cityQuery && areas ? areas : undefined;
+  const waitingForAreas = cityQuery && areas === null;
   const entries = useMemo(() => searchEntries ?? (searching ? facilitySearchIndex(facilities) : []), [searchEntries, facilities, searching]);
   const matches = useMemo(() => searching
-    ? { stops: searchStops(resultQuery, stopEntries), facilities: searchFacilities(resultQuery, entries) }
-    : { stops: [], facilities: [] }, [searching, resultQuery, stopEntries, entries]);
+    ? { stops: waitingForAreas ? [] : searchStops(resultQuery, stopEntries, filterAreas), facilities: searchFacilities(resultQuery, entries) }
+    : { stops: [], facilities: [] }, [searching, resultQuery, stopEntries, entries, filterAreas, waitingForAreas]);
+  const { stopRows, duplicateNames } = useMemo(() => stopSearchRows(
+    matches.stops.slice(0, limits.stops), areas || undefined), [matches.stops, limits.stops, areas]);
+  const loadAreas = areas === null && mode === 'national' && resultsCurrent && !composing && (cityQuery || duplicateNames);
+  useEffect(() => {
+    if (loadAreas) void import('./data/stop-municipalities.json').then(data => setAreas(data.default)).catch(() => setAreas(false));
+  }, [loadAreas]);
   // Only the exact, unique name can warm one detail file. Selection always uses the clicked ID.
   const exactId = showResults && resultsCurrent && !composing && term.length >= 2 && matches.facilities.length === 1
     && matches.facilities[0][1] === term ? matches.facilities[0][0] : '';
@@ -160,16 +171,16 @@ export default function MapPanel({ stops, facilities, searchEntries, categories,
     </button>}
     {term && !resultsOpen && <button className="search-return" onClick={() => { onReturnSearch(); setResultsOpen(true); document.getElementById('place-search')?.focus(); }}>← 「{term}」の検索結果に戻る</button>}
     {showResults ? <div className="search-results" ref={resultsList}
-      onScroll={event => { listScrolled.current = event.currentTarget.scrollTop !== 0; }} inert={!resultsCurrent} aria-label="検索結果"><p className="list-label" role="status">検索結果 {matches.stops.length + matches.facilities.length}件{busy || (!searchEntries && shoppingLoading) ? '（読み込み中）' : ''}</p>
+      onScroll={event => { listScrolled.current = event.currentTarget.scrollTop !== 0; }} inert={!resultsCurrent} aria-label="検索結果"><p className="list-label" role="status">検索結果 {matches.stops.length + matches.facilities.length}件{busy || waitingForAreas || (!searchEntries && shoppingLoading) ? '（読み込み中）' : ''}</p>
       {matches.facilities.length > 0 && <section aria-labelledby="facility-results-title"><h3 className="result-group-title" id="facility-results-title">施設（参考記録を含む） <span>{matches.facilities.length}件</span></h3>
         {matches.facilities.slice(0, limits.facilities).map(facilityRow)}
         {matches.facilities.length > limits.facilities && <button className="more-results" onClick={() => { pendingFocus.current = { section: 'facility-results-title', index: limits.facilities }; setLimits(p => ({ ...p, facilities: p.facilities + 12 })); }}>施設をさらに表示（残り{matches.facilities.length - limits.facilities}件）</button>}
       </section>}
       {matches.stops.length > 0 && <section aria-labelledby="stop-results-title"><h3 className="result-group-title" id="stop-results-title">バス停 <span>{matches.stops.length}件</span></h3>
-        {matches.stops.slice(0, limits.stops).map(stop => <button className="place-row" key={stopId(stop)} onClick={() => chooseStop(stopId(stop))}><span className={`stop-symbol${stop.properties.source_kind === 'municipal' ? ' municipal-symbol' : ''}`}><MapIcon name="bus" /></span><span><strong>{boardingTitle(stop)}</strong><small>{choiceText(stop).originLabel}</small></span><span className="row-arrow" aria-hidden="true">›</span></button>)}
+        {stopRows.map(({ stop, title, label, route }) => <button className="place-row" key={stopId(stop)} onClick={() => chooseStop(stopId(stop))}><span className={`stop-symbol${stop.properties.source_kind === 'municipal' ? ' municipal-symbol' : ''}`}><MapIcon name="bus" /></span><span><strong>{title}</strong><small>{label}</small>{route && <small>{route}</small>}</span><span className="row-arrow" aria-hidden="true">›</span></button>)}
         {matches.stops.length > limits.stops && <button className="more-results" onClick={() => { pendingFocus.current = { section: 'stop-results-title', index: limits.stops }; setLimits(p => ({ ...p, stops: p.stops + 12 })); }}>バス停をさらに表示（残り{matches.stops.length - limits.stops}件）</button>}
       </section>}
-      {!busy && (searchEntries || (!shoppingLoading && !shoppingError)) && !matches.stops.length && !matches.facilities.length && <p className="helper-text">該当する登録データがありません。短い名前でもお試しください。</p>}
+      {!busy && !waitingForAreas && (searchEntries || (!shoppingLoading && !shoppingError)) && !matches.stops.length && !matches.facilities.length && <p className="helper-text">該当する登録データがありません。短い名前でもお試しください。</p>}
     </div> : <>
       <div className="panel-options" id="map-options">
         <section className="category-section"><div className="section-label"><h3 id="facility-list-title">暮らしの施設</h3><span>表示する種類</span></div>
