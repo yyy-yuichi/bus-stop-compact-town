@@ -19,7 +19,7 @@ const result = applyFacilityGuidance(applyFacilityContacts(applyReleaseTemporary
 const ids = new Map(result.map(f => [f.id, f]));
 const presented = applyFacilityPresentation(result, additions);
 const changes = new Map(additions.presentation.map(row => [row.id, row]));
-assert.equal(changes.size, 47);
+assert.equal(changes.size, 51);
 assert.equal(changes.get('official-hagi-yutori-tamagawa').building.way,572935444);
 assert.equal(changes.get('official-hagi-yutori-tamagawa').expected.category,'food_shop');
 assert.deepEqual(presented.map(f => f.id), result.map(f => f.id));
@@ -129,6 +129,8 @@ assert.throws(() => applyReleaseTemporaryClosures(audited, drifted), /Source dri
 for (const [id, terms, walk] of [
   ['osm-node-4628665515', ['コスモス 新下関店','コスモスしんしものせき','伊倉新町1丁目1-33'], true],
   ['osm-way-600688031', ['コスモス 東高泊店','コスモスひがしたかどまり','東高泊1048-1'], false],
+  ['official-gashapon-amipara-shimonosekiekiminami', ['ガシャポンのデパート下関駅南店','ガシャポンのデパート アミパラ下関駅南店'], true],
+  ['official-otakaraya-cf-hirata', ['おたからや 中央フード平田店','おたからや平田店'], true],
   ['official-joyfull-616', ['Joyfull kitchen ゆめシティ店','ジョイフルキッチン ゆめシティ'], true],
   ['official-fantasy-hofu-2626', ['のびっこジャンボ','PRIZE SPOT PALO','TOYS SPOT PALO'], true],
   ['official-mobisq-shimonoseki', ['モビスク シーモール'], true],
@@ -146,6 +148,8 @@ for (const feature of [...additions.civic, ...additions.stores]) {
 }
 const duplicate = { ...additions, civic: [...additions.civic, additions.civic[0]] };
 for (const [site, tenant] of [
+  ['official-amipara-shimonoseki-ekiminami','official-gashapon-amipara-shimonosekiekiminami'],
+  ['osm-node-2508259669','official-otakaraya-cf-hirata'],
   ['youmecity','official-joyfull-616'],
   ['seamall','official-mobisq-shimonoseki'],
   ['aeon-hofu','official-fantasy-hofu-2626'],
