@@ -293,6 +293,7 @@
   .detail-eyebrow { margin-bottom:6px; font-size:10px; }
   .detail-eyebrow .category-symbol, .detail-eyebrow .stop-symbol { width:21px; height:21px; border-radius:6px; }
   .detail-header h2 { font-size:17px; }
+  .facility-drawer .detail-header h2 { word-break:keep-all; text-wrap:balance; }
   .detail-subtitle { display:none; }
   .detail-body { padding:17px 18px max(24px,env(safe-area-inset-bottom)); }
   .app-with-selection .leaflet-bottom { bottom:min(48dvh,430px); }

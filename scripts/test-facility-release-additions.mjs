@@ -19,7 +19,7 @@ const result = applyFacilityGuidance(applyFacilityContacts(applyReleaseTemporary
 const ids = new Map(result.map(f => [f.id, f]));
 const presented = applyFacilityPresentation(result, additions);
 const changes = new Map(additions.presentation.map(row => [row.id, row]));
-assert.equal(changes.size, 37);
+assert.equal(changes.size, 47);
 assert.equal(changes.get('official-hagi-yutori-tamagawa').building.way,572935444);
 assert.equal(changes.get('official-hagi-yutori-tamagawa').expected.category,'food_shop');
 assert.deepEqual(presented.map(f => f.id), result.map(f => f.id));
@@ -96,17 +96,48 @@ assert.throws(() => applyFacilityPresentation(result, badGroup), /Invalid facili
 const badShape = structuredClone(additions);
 badShape.presentation[0].expected.geometry.coordinates = [];
 assert.throws(() => applyFacilityPresentation(result, badShape), /source drift/);
-for (const id of ['osm-way-477623025', 'osm-node-9472329369']) {
+const sukiya = ['osm-way-477623025', 'osm-node-9472329369'];
+assert.deepEqual(find('190号宇部西割店').map(f => f.id), [sukiya[0]]);
+assert.deepEqual(find('すき家 西割店').map(f => f.id), [sukiya[0]]);
+for (const id of sukiya) {
   const before = audited.find(f => f.id === id);
-  const after = ids.get(id);
+  const after = presented.find(f => f.id === id);
   assert.deepEqual(after.geometry, before.geometry);
   assert.deepEqual(after.properties.audit_review, before.properties.audit_review);
-  assert.equal(after.properties.freshness_review.event, 'temporary_closure');
-  assert(!isFacilityWalkingCandidate(after));
+  assert.notEqual(after.properties.freshness_review?.event, 'temporary_closure');
+  assert.equal(isFacilityWalkingCandidate(after), id === sukiya[0]);
 }
-const drifted = structuredClone(additions);
+// Exercise the closure overlay even when no current store has an active notice.
+const closure = {checked_at: '2026-11-23', temporary_closures: sukiya.map(id => ({
+  id, expected: changes.get(id).expected, review: {
+    status:'temporarily_closed', event:'temporary_closure', effective_at:'2026-11-09',
+    checked_at:'2026-11-23', summary:'改装工事による一時休業',
+    sources:[{title:'店舗案内', url:'https://maps.sukiya.jp/jp/detail/601.html'}],
+    limits:['当時の休業告知を使ったテストです。']
+  }
+}))};
+const closed = applyReleaseTemporaryClosures(audited, closure);
+assert.equal(searchPlaces('190号宇部西割店', [], closed).facilities.length, 0);
+for (const id of sukiya) {
+  const f = closed.find(f => f.id === id);
+  assert.equal(f.properties.freshness_review.event, 'temporary_closure');
+  assert(!isFacilityWalkingCandidate(f));
+}
+const drifted = structuredClone(closure);
 drifted.temporary_closures[0].expected.name += '別店舗';
 assert.throws(() => applyReleaseTemporaryClosures(audited, drifted), /Source drift/);
+for (const [id, terms, walk] of [
+  ['osm-node-4628665515', ['コスモス 新下関店','コスモスしんしものせき','伊倉新町1丁目1-33'], true],
+  ['osm-way-600688031', ['コスモス 東高泊店','コスモスひがしたかどまり','東高泊1048-1'], false],
+  ['official-joyfull-616', ['Joyfull kitchen ゆめシティ店','ジョイフルキッチン ゆめシティ'], true],
+  ['official-fantasy-hofu-2626', ['のびっこジャンボ','PRIZE SPOT PALO','TOYS SPOT PALO'], true],
+  ['official-mobisq-shimonoseki', ['モビスク シーモール'], true],
+  ['official-applenet-0344', ['アップル山口小郡店'], true],
+  ['official-applenet-0345', ['アップル宇部小松原店'], true],
+]) {
+  for (const term of terms) assert.deepEqual(find(term).map(f => f.id), [id], term);
+  assert.equal(isFacilityWalkingCandidate(presented.find(f => f.id === id)), walk, id);
+}
 assert.equal(ids.size, result.length);
 assert(additions.civic.length && additions.stores.length);
 for (const feature of [...additions.civic, ...additions.stores]) {
@@ -114,6 +145,18 @@ for (const feature of [...additions.civic, ...additions.stores]) {
   assert(isFacilityWalkingCandidate(ids.get(feature.id)));
 }
 const duplicate = { ...additions, civic: [...additions.civic, additions.civic[0]] };
+for (const [site, tenant] of [
+  ['youmecity','official-joyfull-616'],
+  ['seamall','official-mobisq-shimonoseki'],
+  ['aeon-hofu','official-fantasy-hofu-2626'],
+]) {
+  const member = id => presented.find(f => f.id === id).properties.release_presentation;
+  assert.equal(member(site).related.id, tenant);
+  assert.equal(member(tenant).related.id, site);
+  assert.equal(member(tenant).group.kind, 'site');
+  assert.equal(member(tenant).group.representative, site);
+  assert.deepEqual(find(changes.get(site).name).filter(f => [site, tenant].includes(f.id)).map(f=>f.id), [site]);
+}
 assert.throws(() => applyReleaseFacilityAdditions(raw, reviews, duplicate), /Invalid civic release addition/);
 const misplaced = structuredClone(additions);
 misplaced.civic[0].geometry.coordinates[0] = 0;
