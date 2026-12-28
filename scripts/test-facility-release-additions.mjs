@@ -19,7 +19,7 @@ const result = applyFacilityGuidance(applyFacilityContacts(applyReleaseTemporary
 const ids = new Map(result.map(f => [f.id, f]));
 const presented = applyFacilityPresentation(result, additions);
 const changes = new Map(additions.presentation.map(row => [row.id, row]));
-assert.equal(changes.size, 52);
+assert.equal(changes.size, 53);
 assert.equal(changes.get('official-hagi-yutori-tamagawa').building.way,572935444);
 assert.equal(changes.get('official-hagi-yutori-tamagawa').expected.category,'food_shop');
 assert.deepEqual(presented.map(f => f.id), result.map(f => f.id));
@@ -126,11 +126,21 @@ for (const id of sukiya) {
 const drifted = structuredClone(closure);
 drifted.temporary_closures[0].expected.name += '別店舗';
 assert.throws(() => applyReleaseTemporaryClosures(audited, drifted), /Source drift/);
+const laundry = ids.get('official-bsl-g0330');
+assert.equal(laundry.properties.freshness_review.effective_at, '2026-12-25');
+assert.equal(laundry.properties.category, 'laundry');
+assert.equal(laundry.properties.official_address, '山口県宇部市岬町三丁目6番17号');
+assert.deepEqual(laundry.geometry.coordinates, [131.270244, 33.932154]);
+assert.match(laundry.properties.visitor_note.note, /街区/);
+assert.equal(ids.get('official-secondstreet-32308').properties.freshness_review.event, 'listed');
+assert.equal(ids.get('official-secondstreet-32308').properties.freshness_review.effective_at, null);
 assert.equal(ids.get('official-jmty-shimonoseki').properties.freshness_review.effective_at, '2026-12-25');
 assert.equal(ids.get('official-shimamura-3912').properties.freshness_review.event, 'listed');
 assert.equal(ids.get('official-shimamura-3912').properties.freshness_review.effective_at, null);
 assert.match(changes.get('aeon-hofu').note, /保険見直し本舗 イオンタウン防府店は本館1階/);
 for (const [id, terms, walk] of [
+  ['official-bsl-g0330', ['ブルースカイランドリー空港通り店', 'ウェスタまるき空港通り店'], false],
+  ['official-secondstreet-32308', ['セカンドストリート下関長府店', 'セカスト下関長府店'], true],
   ['official-jmty-shimonoseki', ['ジモティースポット下関','ジモティー下関'], false],
   ['official-shimamura-3912', ['シャンブル宇部店','シャンブル 宇部'], true],
   ['aeon-hofu', ['保険見直し本舗 イオンタウン防府店','保険見直し本舗防府店'], true],
