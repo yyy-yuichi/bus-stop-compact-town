@@ -19,7 +19,7 @@ const result = applyFacilityGuidance(applyFacilityContacts(applyReleaseTemporary
 const ids = new Map(result.map(f => [f.id, f]));
 const presented = applyFacilityPresentation(result, additions);
 const changes = new Map(additions.presentation.map(row => [row.id, row]));
-assert.equal(changes.size, 51);
+assert.equal(changes.size, 52);
 assert.equal(changes.get('official-hagi-yutori-tamagawa').building.way,572935444);
 assert.equal(changes.get('official-hagi-yutori-tamagawa').expected.category,'food_shop');
 assert.deepEqual(presented.map(f => f.id), result.map(f => f.id));
@@ -126,7 +126,14 @@ for (const id of sukiya) {
 const drifted = structuredClone(closure);
 drifted.temporary_closures[0].expected.name += '別店舗';
 assert.throws(() => applyReleaseTemporaryClosures(audited, drifted), /Source drift/);
+assert.equal(ids.get('official-jmty-shimonoseki').properties.freshness_review.effective_at, '2026-12-25');
+assert.equal(ids.get('official-shimamura-3912').properties.freshness_review.event, 'listed');
+assert.equal(ids.get('official-shimamura-3912').properties.freshness_review.effective_at, null);
+assert.match(changes.get('aeon-hofu').note, /保険見直し本舗 イオンタウン防府店は本館1階/);
 for (const [id, terms, walk] of [
+  ['official-jmty-shimonoseki', ['ジモティースポット下関','ジモティー下関'], false],
+  ['official-shimamura-3912', ['シャンブル宇部店','シャンブル 宇部'], true],
+  ['aeon-hofu', ['保険見直し本舗 イオンタウン防府店','保険見直し本舗防府店'], true],
   ['osm-node-4628665515', ['コスモス 新下関店','コスモスしんしものせき','伊倉新町1丁目1-33'], true],
   ['osm-way-600688031', ['コスモス 東高泊店','コスモスひがしたかどまり','東高泊1048-1'], false],
   ['official-gashapon-amipara-shimonosekiekiminami', ['ガシャポンのデパート下関駅南店','ガシャポンのデパート アミパラ下関駅南店'], true],
